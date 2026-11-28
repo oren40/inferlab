@@ -215,6 +215,36 @@ def test_report_empty_results_shows_instructions():
     assert "inferlab bench --backend <label>" in md
 
 
+def test_community_reports_are_third_party_and_cannot_enter_the_table():
+    """Community numbers are cited, never measured. The schema is the guard, not discipline."""
+    from inferlab import report
+
+    data = json.loads(
+        Path("data/community/inkling-2-mini-rtx5090.json").read_text(encoding="utf-8")
+    )
+    assert data["kind"] == "third_party"
+    assert data["not_a_measurement"] is True
+    assert data["enters_results_md"] is False
+    assert len(data["reports"]) >= 4
+    for r in data["reports"]:
+        assert r["source"], "every report must name where it came from"
+        assert r["url"].startswith("https://"), "every report must link its source"
+        assert r["decode_tps"] > 0
+    md = report.render([data])
+    assert "_no results yet_" in md
+    assert "357.9" not in md, "a third-party number reached the measured table"
+    assert "COMMUNITY-REPORTS.md" in md
+
+
+def test_community_reports_page_cites_every_source_in_the_json():
+    data = json.loads(
+        Path("data/community/inkling-2-mini-rtx5090.json").read_text(encoding="utf-8")
+    )
+    doc = Path("docs/COMMUNITY-REPORTS.md").read_text(encoding="utf-8")
+    missing = [r["url"] for r in data["reports"] if r["url"] not in doc]
+    assert not missing, f"community report URLs missing from the doc: {missing}"
+
+
 # --------------------------------------------------------------------------------------
 # quality helpers
 # --------------------------------------------------------------------------------------

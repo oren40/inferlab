@@ -42,6 +42,11 @@ reason.
 
 Full data, per-config launch commands and raw JSON: [`docs/RESULTS.md`](docs/RESULTS.md)
 
+Third-party reports for the same model on the same GPU are collected separately in
+[`docs/COMMUNITY-REPORTS.md`](docs/COMMUNITY-REPORTS.md). They are cited, not measured here, and
+never enter the table above. They exist to set the expected band -- 88 to 358 tok/s for the same
+model on the same card, depending on config -- so the first real run is falsifiable.
+
 ---
 
 ## Why this exists

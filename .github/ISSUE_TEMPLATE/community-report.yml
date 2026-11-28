@@ -1,0 +1,150 @@
+name: Community benchmark report
+description: Report a real measurement on your hardware. It is cited in docs/COMMUNITY-REPORTS.md and never merged into RESULTS.md.
+title: "[report] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for measuring. This form asks for the fields that make a number comparable.
+        Incomplete reports are still welcome -- they will be added with an "incomplete" label
+        rather than guessed at.
+
+        **This is not a path into `docs/RESULTS.md`.** That table is generated only from
+        `inferlab bench` JSON in `results/`. Community reports live in
+        [`docs/COMMUNITY-REPORTS.md`](https://github.com/oren40/inferlab/blob/main/docs/COMMUNITY-REPORTS.md)
+        with a link to your source.
+
+  - type: input
+    id: model
+    attributes:
+      label: Model and revision
+      placeholder: "Inkling-2-Mini 26B-A3.4B, revision abc1234"
+    validations:
+      required: true
+
+  - type: input
+    id: hardware
+    attributes:
+      label: GPU and VRAM
+      placeholder: "RTX 5090 32 GB, driver 590.xx"
+    validations:
+      required: true
+
+  - type: input
+    id: engine
+    attributes:
+      label: Engine and build
+      description: Exact version or commit. Build regressions of 8x have been reported for this model.
+      placeholder: "llama.cpp b12810 / vLLM 0.11.2 / SGLang 0.5.4"
+    validations:
+      required: true
+
+  - type: input
+    id: quant
+    attributes:
+      label: Quantization / weights format
+      placeholder: "AD-Q6_K GGUF / NVFP4 / MXFP8 / BF16"
+    validations:
+      required: true
+
+  - type: input
+    id: kv_cache
+    attributes:
+      label: KV-cache dtype
+      placeholder: "FP16 / FP8 / q8_0"
+    validations:
+      required: false
+
+  - type: input
+    id: context
+    attributes:
+      label: Context length, prompt tokens, output tokens
+      placeholder: "131072 max; 512 prompt; 256 output"
+    validations:
+      required: false
+
+  - type: input
+    id: concurrency
+    attributes:
+      label: Concurrency
+      placeholder: "1 / 8"
+    validations:
+      required: true
+
+  - type: input
+    id: runs
+    attributes:
+      label: Warmup and measured runs
+      placeholder: "2 warmup, 5 measured"
+    validations:
+      required: true
+
+  - type: input
+    id: decode
+    attributes:
+      label: Decode throughput (tok/s)
+      description: If you have several runs, give the median and the spread, not only the best.
+      placeholder: "median 101.0, range 97-105"
+    validations:
+      required: true
+
+  - type: input
+    id: prefill
+    attributes:
+      label: Prefill / prompt processing (tok/s)
+      placeholder: "1284.4"
+    validations:
+      required: false
+
+  - type: input
+    id: ttft
+    attributes:
+      label: Time to first token
+      placeholder: "84 ms median"
+    validations:
+      required: false
+
+  - type: input
+    id: vram
+    attributes:
+      label: Peak VRAM
+      placeholder: "24.1 GB"
+    validations:
+      required: false
+
+  - type: textarea
+    id: quality
+    attributes:
+      label: Quality check
+      description: Perplexity, task accuracy, HumanEval, or a judged score -- and the baseline it is compared against.
+      placeholder: "Perplexity 5.12 vs 5.08 BF16 on the same corpus; 24/26 on the repo task set"
+    validations:
+      required: false
+
+  - type: input
+    id: raw
+    attributes:
+      label: Raw log or JSON
+      description: A public link. Numbers without a source cannot be cited.
+      placeholder: "https://gist.github.com/..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: failures
+    attributes:
+      label: What failed
+      description: OOMs, truncations, loops, retries. A throughput number without a failure rate is not a reliability number.
+      placeholder: "2 of 6 runs hit the 32k output limit; one OOM at 128k context"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: I measured this myself and the raw log is linked above.
+          required: true
+        - label: I understand this will be labelled third-party and will not enter RESULTS.md.
+          required: true

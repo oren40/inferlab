@@ -31,6 +31,10 @@ inferlab self-test
 That produces numbers. It produces no evidence about any model, engine or GPU,
 and it is deliberately kept out of the table above.
 
+Third-party reports for the same model and GPU are collected in
+[COMMUNITY-REPORTS.md](COMMUNITY-REPORTS.md). They are cited, not measured here, and
+never enter this table.
+
 ## Config provenance
 
 | Backend | URL | Runs | Warmup | Harness commit |

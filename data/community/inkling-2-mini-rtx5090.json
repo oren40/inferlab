@@ -1,0 +1,99 @@
+{
+  "schema": "inferlab.community-reports/1",
+  "kind": "third_party",
+  "not_a_measurement": true,
+  "enters_results_md": false,
+  "collected": "2026-11-28",
+  "model": {
+    "name": "Inkling-2-Mini",
+    "params_total_b": 26.4,
+    "params_active_b": 3.4,
+    "architecture": "looped MoE transformer"
+  },
+  "hardware": {
+    "gpu": "NVIDIA RTX 5090",
+    "vram_gb": 32
+  },
+  "reports": [
+    {
+      "source": "llamaperf",
+      "url": "https://llamaperf.com/model/inkling-2-mini",
+      "date": "2026-11-28",
+      "engine": "not stated",
+      "build": null,
+      "quant": "4-bit",
+      "context_tokens": null,
+      "concurrency": 1,
+      "n": 1,
+      "decode_tps": 88.0,
+      "prefill_tps": 1284.4,
+      "ttft_ms": null,
+      "peak_vram_gb": null,
+      "notes": "Plain-run median: one device, one request, no speculative decoding, whole model resident."
+    },
+    {
+      "source": "llamaperf",
+      "url": "https://llamaperf.com/report/6a2dc834-2521-423d-82a8-566a5b3f3fe6",
+      "date": "2026-11-28",
+      "engine": "llama.cpp",
+      "build": "b12810",
+      "quant": "AD-Q6_K GGUF",
+      "context_tokens": null,
+      "concurrency": 1,
+      "n": 1,
+      "decode_tps": 101.0,
+      "prefill_tps": null,
+      "ttft_ms": null,
+      "peak_vram_gb": null,
+      "notes": "Autonomous Blender scene loop, up to 6 self-repairs. AD-Q4_K 105, AD-Q5_K 105, Q8_0 97. One working run per quant; author says results may be luck."
+    },
+    {
+      "source": "llm-bench.io",
+      "url": "https://llm-bench.io/benchmarks/cmwsrlji800zq01lmvi1k9o8m",
+      "date": "2026-11-23",
+      "engine": "llama.cpp",
+      "build": "basalt 0.5.6",
+      "quant": "not stated",
+      "context_tokens": 262144,
+      "concurrency": 1,
+      "n": 1,
+      "decode_tps": 357.9,
+      "prefill_tps": 7167.4,
+      "ttft_ms": 84,
+      "peak_vram_gb": 24.1,
+      "notes": "Quant and speculative-decoding state not reported. LLM-judged quality 85.8 overall, 81.6 code."
+    },
+    {
+      "source": "Runpod (vendor)",
+      "url": "https://www.runpod.io/blog/inkling-2-mini-on-runpod",
+      "date": "2026-11-24",
+      "engine": "vLLM",
+      "build": null,
+      "quant": "native NVFP4 / MXFP8",
+      "context_tokens": 120000,
+      "concurrency": 1,
+      "n": 15,
+      "decode_tps": 169.3,
+      "prefill_tps": null,
+      "ttft_ms": null,
+      "peak_vram_gb": null,
+      "notes": "Median of 15 requests (5 prompts x 3 runs). Vendor-run, not community."
+    }
+  ],
+  "aggregates": {
+    "llm_bench_io": {
+      "url": "https://llm-bench.io/models/inkling-2-mini",
+      "runs": 20,
+      "gpus": 7,
+      "peak_tps": 357.9,
+      "average_tps": 74.4,
+      "average_prefill_tps": 1242.7,
+      "average_output_tokens": 32137,
+      "average_runtime_s": 553
+    },
+    "llamaperf": {
+      "url": "https://llamaperf.com/model/inkling-2-mini",
+      "reports": 122
+    }
+  }
+}

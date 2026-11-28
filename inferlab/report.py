@@ -21,6 +21,15 @@ SEP = "|" + "---|" * 12
 # Column order matches HEADER. Unknown engines render as-is.
 ENGINE_ORDER = ["vllm", "sglang", "tensorrt-llm", "llama.cpp", "unknown"]
 
+# Only harness output can enter the measured table. Third-party data (community reports,
+# claim audits) uses its own schema, so it is excluded structurally, not by convention.
+MEASURED_SCHEMAS = ("inferlab.bench/1", "inferlab.quality/1")
+
+
+def is_measured_result(result: dict[str, Any]) -> bool:
+    """True only for JSON this harness produced."""
+    return result.get("schema") in MEASURED_SCHEMAS
+
 
 def is_synthetic(result: dict[str, Any]) -> bool:
     """True for pipeline-validation results, which must never enter the measured table."""
@@ -146,8 +155,8 @@ def _aggregate(result: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def render(results: Sequence[dict[str, Any]]) -> str:
-    """Render the measured-results table. Synthetic rows are dropped here by design."""
-    measured, _synthetic = partition(results)
+    """Render the measured-results table. Synthetic and third-party rows are dropped here."""
+    measured, _synthetic = partition([r for r in results if is_measured_result(r)])
 
     all_rows: list[list[str]] = []
     for r in measured:
@@ -200,6 +209,13 @@ def render(results: Sequence[dict[str, Any]]) -> str:
     else:
         lines += ["| " + " | ".join(row) + " |" for row in sorted(all_rows, key=sort_key)]
 
+    lines += [
+        "",
+        "Third-party reports for the same model and GPU are collected in",
+        "[COMMUNITY-REPORTS.md](COMMUNITY-REPORTS.md). They are cited, not measured here, and",
+        "never enter this table.",
+    ]
+
     lines += ["", "## Config provenance", "", "| Backend | URL | Runs | Warmup | Harness commit |", "|---|---|---|---|---|"]
     for r in measured:
         cfg = r.get("config", {})
@@ -242,8 +258,8 @@ QUALITY_HEADER = (
 
 
 def render_quality(results: Sequence[dict[str, Any]]) -> str:
-    """Render the quality table. Synthetic rows are excluded by the same rule as bench."""
-    _measured, _synthetic = partition(results)
+    """Render the quality table. Synthetic and third-party rows are excluded by the same rule."""
+    _measured, _synthetic = partition([r for r in results if is_measured_result(r)])
     results = _measured
     lines = [
         "## Quality guardrails",
