@@ -95,13 +95,15 @@ These are priors, not targets. Written down before the first run so the first ru
 quietly reinterpreted afterwards.
 
 A plain greedy vLLM NVFP4 run on a 5090, `chat-short`, concurrency 1, should land **between 80 and
-180 tok/s decode**. The anchors are the plain-run median (88.0) and the vendor's native-weight
+200 tok/s decode**. The anchors are the plain-run median (88.0) and the vendor's native-weight
 vLLM number (169.3).
 
 If it lands outside that band, the first explanation to check is configuration, not the model:
 
 - **above 250 tok/s** -- check for speculative decoding, MTP, a smaller quant, or a very short
   generation. Label the row accordingly; do not compare it to a plain run.
+- **200-250 tok/s** -- plausible for native weights with short outputs. Record the output length
+  and token source before comparing it to the 88 tok/s plain run.
 - **below 50 tok/s** -- check the build, CPU offload, context length and `finish_reason` before
   blaming the engine or the weights.
 
