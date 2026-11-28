@@ -196,8 +196,8 @@ and the known sources of error. Benchmarks without a methodology are marketing.
 
 Vendor and community benchmarks are inputs, not evidence. A claim audit states what a published
 eval actually supports, then freezes the protocol we will run to reproduce it:
-[`docs/CLAIMS-AUDIT-inkling-prime.md`](docs/CLAIMS-AUDIT-inkling-prime.md) (Inkling-2-Mini
-"Prime" LoRA). Reproduce any paired eval's statistics with:
+[`docs/CLAIMS-AUDIT-inkling-unbound-v3.md`](docs/CLAIMS-AUDIT-inkling-unbound-v3.md)
+(Inkling-2-Mini-Unbound v3). Reproduce any paired eval's statistics with:
 
 ```bash
 python scripts/claims_audit.py --before 11 --after 15 --n 15

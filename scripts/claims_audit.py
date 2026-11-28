@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Audit a paired before/after eval claim from published totals.
 
-Defaults are the Inkling-2-Mini "Prime" LoRA release (nokeepai, Nov 2026):
-11/15 solved before, 15/15 after.
+Defaults are the Inkling-2-Mini-Unbound v3 release (nokeepai, Nov 2026):
+11/15 solved before, 15/15 after (the card reports 73.3% -> 100% on 15 tasks).
+For the censored sibling Prime (80% -> 100%): --before 12 --after 15 --n 15
+--tokens-before 318 --tokens-after 174 --latency-before 119.9 --latency-after 49.0.
 
 No dependencies. Run:
 
@@ -67,10 +69,10 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=15, help="number of paired tasks (default: 15)")
     ap.add_argument("--b", type=int, default=None, help="fail->pass flips (overrides totals)")
     ap.add_argument("--c", type=int, default=None, help="pass->fail flips (overrides totals)")
-    ap.add_argument("--tokens-before", type=float, default=344.0)
-    ap.add_argument("--tokens-after", type=float, default=184.0)
-    ap.add_argument("--latency-before", type=float, default=161.7)
-    ap.add_argument("--latency-after", type=float, default=52.5)
+    ap.add_argument("--tokens-before", type=float, default=344.0, help="median thinking tokens before")
+    ap.add_argument("--tokens-after", type=float, default=184.0, help="median thinking tokens after")
+    ap.add_argument("--latency-before", type=float, default=161.7, help="seconds per answer before")
+    ap.add_argument("--latency-after", type=float, default=52.5, help="seconds per answer after")
     args = ap.parse_args()
 
     if args.n <= 0:
