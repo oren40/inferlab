@@ -192,6 +192,17 @@ Read [docs/METHODOLOGY.md](docs/METHODOLOGY.md) before quoting any number from t
 documents warmup policy, how tokens are counted, what TTFT does and does not include under load,
 and the known sources of error. Benchmarks without a methodology are marketing.
 
+## Claim audits
+
+Vendor and community benchmarks are inputs, not evidence. A claim audit states what a published
+eval actually supports, then freezes the protocol we will run to reproduce it:
+[`docs/CLAIMS-AUDIT-inkling-prime.md`](docs/CLAIMS-AUDIT-inkling-prime.md) (Inkling-2-Mini
+"Prime" LoRA). Reproduce any paired eval's statistics with:
+
+```bash
+python scripts/claims_audit.py --before 11 --after 15 --n 15
+```
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). The short version: runs on hardware other than an
