@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Audit a paired before/after eval claim from published totals.
 
 Defaults are the Inkling-2-Mini-Unbound v3 release (nokeepai, Nov 2026):
