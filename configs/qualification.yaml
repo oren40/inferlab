@@ -1,0 +1,28 @@
+# Example deployment qualification policy.
+#
+# These are illustrative limits, not claims about any model or GPU. Replace them with
+# the SLO and quality budget of the actual workload before using the gate in CI.
+schema: inferlab.policy/1
+
+performance:
+  # Absolute candidate SLO, applied to every workload/concurrency row.
+  max_ttft_p95_ms: 800
+  # Relative to the baseline. Negative values are improvements and therefore pass.
+  max_ttft_p95_regression_pct: 15
+  max_decode_p50_regression_pct: 10
+  max_e2e_p50_regression_pct: 10
+  # Incomplete and truncated requests are not valid production evidence.
+  max_failed_requests: 0
+  max_truncated_requests: 0
+
+quality:
+  # Accuracy is a fraction: 0.90 means 90%, not 0.90%.
+  min_accuracy: 0.90
+  # Maximum absolute accuracy loss from baseline: 0.02 means two percentage points.
+  max_accuracy_drop: 0.02
+  # Candidate mean NLL minus baseline mean NLL, in nats/token.
+  max_mean_nll_delta: 0.05
+
+resources:
+  # nvidia-smi reports MiB; the gate converts MiB / 1024 to GiB.
+  max_peak_vram_gib: 30

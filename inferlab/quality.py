@@ -10,11 +10,14 @@ checks before its speed number is quoted:
 * **task accuracy** -- multiple-choice accuracy scored by *log-probability of each option*, not
   by asking the model to emit a letter and parsing it. Log-prob scoring is deterministic and
   comparable across engines, quantization schemes and temperatures; free-form parsing is not.
+  Expected, scored and failed task counts are recorded so a successful subset cannot masquerade
+  as a complete evaluation. Perplexity likewise aborts on missing scores in any window.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import math
 import sys
@@ -36,6 +39,9 @@ class PerplexityResult:
     tokens: int
     mean_nll: float
     perplexity: float
+    # Only written after every returned token in every window was scored. Older JSON
+    # without this marker is inspectable but cannot satisfy a quality gate.
+    complete: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -43,6 +49,7 @@ class PerplexityResult:
             "tokens": self.tokens,
             "mean_nll": self.mean_nll,
             "perplexity": self.perplexity,
+            "complete": self.complete,
         }
 
 
@@ -71,6 +78,8 @@ class AccuracyResult:
     correct: int
     per_tag: dict[str, dict[str, int]] = field(default_factory=dict)
     misses: list[dict[str, Any]] = field(default_factory=list)
+    expected: int = 0
+    failed: int = 0
 
     @property
     def accuracy(self) -> float:
@@ -80,6 +89,8 @@ class AccuracyResult:
         return {
             "total": self.total,
             "correct": self.correct,
+            "expected": self.expected,
+            "failed": self.failed,
             "accuracy": self.accuracy,
             "per_tag": self.per_tag,
             "misses": self.misses,
@@ -117,7 +128,7 @@ async def perplexity(
     total_nll = 0.0
     total_tokens = 0
 
-    for chunk in windows:
+    for window_index, chunk in enumerate(windows):
         payload = {
             "model": model,
             "prompt": chunk,
@@ -139,10 +150,21 @@ async def perplexity(
 
         logprobs = (data.get("choices") or [{}])[0].get("logprobs") or {}
         token_logprobs = logprobs.get("token_logprobs") or []
-        for lp in token_logprobs[1:]:  # index 0 is unconditioned / null
-            if lp is not None:
-                total_nll += -float(lp)
-                total_tokens += 1
+        window_tokens = 0
+        for token_index, lp in enumerate(token_logprobs[1:], start=1):
+            if lp is None or not math.isfinite(float(lp)):
+                raise RuntimeError(
+                    f"perplexity window {window_index} has no finite logprob for token "
+                    f"{token_index}; refusing to report partial perplexity"
+                )
+            total_nll += -float(lp)
+            total_tokens += 1
+            window_tokens += 1
+        if window_tokens == 0:
+            raise RuntimeError(
+                f"perplexity window {window_index} scored no tokens; "
+                "refusing to report partial perplexity"
+            )
 
     if total_tokens == 0:
         raise RuntimeError("no tokens scored; check that the corpus is non-empty and echo is supported")
@@ -226,7 +248,12 @@ async def _choice_logprobs(
             if tok.strip().strip(".").upper() == letter.upper():
                 raw = lp
                 break
-        scores[letter] = -1e9 if raw is None else float(raw)
+        if raw is None or not math.isfinite(float(raw)):
+            raise RuntimeError(
+                f"server returned no finite logprob for option {letter!r}; "
+                "the task cannot be scored completely"
+            )
+        scores[letter] = float(raw)
     return scores
 
 
@@ -243,6 +270,7 @@ async def accuracy(
 
     total = 0
     correct = 0
+    failed = 0
     per_tag: dict[str, dict[str, int]] = {}
     misses: list[dict[str, Any]] = []
 
@@ -261,7 +289,8 @@ async def accuracy(
                 letters=letters[: len(task.choices)],
                 timeout_s=timeout_s,
             )
-        except Exception as exc:  # noqa: BLE001 - a bad task should not abort the eval
+        except Exception as exc:  # noqa: BLE001 - finish the run and mark it incomplete
+            failed += 1
             misses.append({"id": task.id, "error": f"{type(exc).__name__}: {exc}"})
             continue
 
@@ -286,7 +315,14 @@ async def accuracy(
             bucket["total"] += 1
             bucket["correct"] += 1 if ok else 0
 
-    return AccuracyResult(total=total, correct=correct, per_tag=per_tag, misses=misses)
+    return AccuracyResult(
+        total=total,
+        correct=correct,
+        per_tag=per_tag,
+        misses=misses,
+        expected=len(tasks),
+        failed=failed,
+    )
 
 
 def load_tasks(paths: Sequence[str]) -> list[TaskItem]:
@@ -299,6 +335,28 @@ def load_tasks(paths: Sequence[str]) -> list[TaskItem]:
     if not items:
         raise ValueError("no tasks loaded")
     return items
+
+
+def tasks_fingerprint(tasks: Sequence[TaskItem]) -> str:
+    """Hash task content, not filenames or JSON formatting, for cross-machine provenance."""
+    payload = [
+        {
+            "id": task.id,
+            "question": task.question,
+            "choices": task.choices,
+            "answer": task.answer,
+            "tags": list(task.tags),
+        }
+        for task in tasks
+    ]
+    canonical = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def corpus_fingerprint(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 # --------------------------------------------------------------------------------------
@@ -336,6 +394,97 @@ def build_parser() -> argparse.ArgumentParser:
 DEFAULT_TASKS = "data/quality/tasks.json"
 
 
+def _valid_content_hash(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(char in "0123456789abcdefABCDEF" for char in value)
+    )
+
+
+def _delta_incomparability(
+    current: dict[str, Any], baseline: dict[str, Any], kind: str
+) -> str | None:
+    """Return why a standalone delta would be misleading, or None if comparable."""
+    if not all(isinstance(result.get("model"), str) and result.get("model")
+               for result in (current, baseline)):
+        return "model identifiers are missing"
+    if current["model"] != baseline["model"]:
+        return "model identifiers differ"
+    current_eval = (current.get("evaluation") or {}).get(kind) or {}
+    baseline_eval = (baseline.get("evaluation") or {}).get(kind) or {}
+    if not _valid_content_hash(current_eval.get("sha256")) or not _valid_content_hash(
+        baseline_eval.get("sha256")
+    ):
+        return f"missing or invalid {kind} content fingerprints"
+    if current_eval["sha256"] != baseline_eval["sha256"]:
+        return f"{kind} content fingerprints differ"
+
+    if kind == "tasks":
+        for label, result in (("baseline", baseline), ("candidate", current)):
+            accuracy = result.get("accuracy") or {}
+            expected = accuracy.get("expected")
+            task_count = ((result.get("evaluation") or {}).get("tasks") or {}).get("count")
+            if (
+                not isinstance(expected, int)
+                or isinstance(expected, bool)
+                or expected <= 0
+                or accuracy.get("total") != expected
+                or accuracy.get("failed") != 0
+                or task_count != expected
+            ):
+                return f"{label} accuracy is partial or lacks complete task counts"
+    else:
+        current_window = current_eval.get("window_chars")
+        baseline_window = baseline_eval.get("window_chars")
+        if (
+            not isinstance(current_window, int)
+            or isinstance(current_window, bool)
+            or current_window <= 0
+            or current_window != baseline_window
+        ):
+            return "perplexity window sizes are missing or different"
+        for label, result in (("baseline", baseline), ("candidate", current)):
+            if (result.get("perplexity") or {}).get("complete") is not True:
+                return f"{label} perplexity is partial or lacks a completeness marker"
+    return None
+
+
+def add_baseline_deltas(
+    result: dict[str, Any], baseline: dict[str, Any]
+) -> dict[str, Any]:
+    """Attach only defensible deltas; record explicit incomparability otherwise."""
+    result["baseline"] = {"backend": baseline.get("backend"), "model": baseline.get("model")}
+    delta: dict[str, float] = {}
+    incomparable: list[str] = []
+
+    if "perplexity" in baseline and "perplexity" in result:
+        issue = _delta_incomparability(result, baseline, "perplexity")
+        if issue:
+            incomparable.append(f"perplexity: {issue}")
+        else:
+            delta["mean_nll"] = (
+                result["perplexity"]["mean_nll"] - baseline["perplexity"]["mean_nll"]
+            )
+            delta["perplexity"] = (
+                result["perplexity"]["perplexity"] - baseline["perplexity"]["perplexity"]
+            )
+    if "accuracy" in baseline and "accuracy" in result:
+        issue = _delta_incomparability(result, baseline, "tasks")
+        if issue:
+            incomparable.append(f"accuracy: {issue}")
+        else:
+            delta["accuracy"] = result["accuracy"]["accuracy"] - baseline["accuracy"]["accuracy"]
+
+    if delta:
+        result["delta"] = delta
+    else:
+        result.pop("delta", None)
+    if incomparable:
+        result["incomparable"] = incomparable
+    return result
+
+
 async def _run(args: argparse.Namespace) -> dict[str, Any]:
     task_paths = [t for t in (args.tasks or []) if Path(t).exists()]
     presets = [t for t in (args.tasks or []) if not Path(t).exists()]
@@ -345,6 +494,21 @@ async def _run(args: argparse.Namespace) -> dict[str, Any]:
         and Path(DEFAULT_TASKS).exists()
     ):
         task_paths = [DEFAULT_TASKS]
+
+    tasks = load_tasks(task_paths) if task_paths else []
+    corpus = (
+        Path(args.perplexity_corpus).read_text(encoding="utf-8")
+        if args.perplexity_corpus
+        else None
+    )
+    evaluation: dict[str, Any] = {}
+    if tasks:
+        evaluation["tasks"] = {"sha256": tasks_fingerprint(tasks), "count": len(tasks)}
+    if corpus is not None:
+        evaluation["perplexity"] = {
+            "sha256": corpus_fingerprint(corpus),
+            "window_chars": args.window_chars,
+        }
 
     async with aiohttp.ClientSession() as session:
         model = args.model
@@ -362,28 +526,28 @@ async def _run(args: argparse.Namespace) -> dict[str, Any]:
             "backend": args.backend,
             "model": model,
             "url": args.url,
+            "evaluation": evaluation,
         }
 
-        if args.perplexity_corpus:
-            text = Path(args.perplexity_corpus).read_text(encoding="utf-8")
+        if corpus is not None:
             ppl = await perplexity(
                 session,
                 url=args.url,
                 model=model,
                 api_key=args.api_key,
-                text=text,
+                text=corpus,
                 window_chars=args.window_chars,
                 timeout_s=args.timeout,
             )
             result["perplexity"] = ppl.to_dict()
 
-        if task_paths:
+        if tasks:
             acc = await accuracy(
                 session,
                 url=args.url,
                 model=model,
                 api_key=args.api_key,
-                tasks=load_tasks(task_paths),
+                tasks=tasks,
                 timeout_s=args.timeout,
             )
             result["accuracy"] = acc.to_dict()
@@ -396,20 +560,7 @@ async def _run(args: argparse.Namespace) -> dict[str, Any]:
 
     if args.baseline_json:
         baseline = json.loads(Path(args.baseline_json).read_text(encoding="utf-8"))
-        result["baseline"] = {
-            "backend": baseline.get("backend"),
-            "model": baseline.get("model"),
-        }
-        if "perplexity" in baseline and "perplexity" in result:
-            result["delta"] = {
-                "mean_nll": result["perplexity"]["mean_nll"] - baseline["perplexity"]["mean_nll"],
-                "perplexity": result["perplexity"]["perplexity"]
-                - baseline["perplexity"]["perplexity"],
-            }
-        if "accuracy" in baseline and "accuracy" in result:
-            delta = dict(result.get("delta", {}))
-            delta["accuracy"] = result["accuracy"]["accuracy"] - baseline["accuracy"]["accuracy"]
-            result["delta"] = delta
+        result = add_baseline_deltas(result, baseline)
 
     return result
 
@@ -428,12 +579,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"accuracy   : {a['accuracy']:.3f}  ({a['correct']}/{a['total']})")
         for tag, bucket in sorted(a["per_tag"].items()):
             print(f"  {tag:<12} {bucket['correct']}/{bucket['total']}")
+        if a.get("failed"):
+            print(
+                f"  INCOMPLETE: {a['failed']}/{a.get('expected', '?')} task(s) could not be scored"
+            )
         if a["misses"]:
-            print(f"  misses: {len(a['misses'])} (see JSON for detail)")
+            print(f"  misses/errors: {len(a['misses'])} (see JSON for detail)")
     if "delta" in result:
         print("\ndeltas vs baseline:")
         for k, v in result["delta"].items():
             print(f"  {k:<12} {v:+.4f}")
+    for issue in result.get("incomparable", []):
+        print(f"\nINCOMPARABLE: {issue}; no delta emitted", file=sys.stderr)
 
     if args.json_out:
         out = Path(args.json_out)

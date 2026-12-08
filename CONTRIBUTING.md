@@ -13,7 +13,7 @@ reason.** Everything else in this file is negotiable; that one is not.
 ```bash
 pip install -e ".[dev]"
 ruff check .        # must be clean
-pytest -q           # 45 tests, no GPU required
+pytest -q           # all unit tests, no GPU required
 inferlab self-test  # full pipeline against a synthetic server
 ```
 

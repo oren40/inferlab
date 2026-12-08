@@ -13,6 +13,8 @@ Design notes
   Run concurrency=1 to get the isolated TTFT.
 * Every sample is kept, not just aggregates, so percentiles and outliers can be recomputed
   later without re-running the benchmark.
+* Each workload config stores a hash of its actual prompt and effective generation cap. The
+  deployment gate compares these hashes instead of trusting identical workload display names.
 """
 from __future__ import annotations
 
@@ -91,6 +93,14 @@ class BenchConfig:
             "backend_label": self.backend_label,
             "engine": self.engine,
             "workloads": [w.name for w in self.workloads],
+            "workload_specs": [
+                {
+                    "name": w.name,
+                    "sha256": w.fingerprint(self.max_tokens_override),
+                    "max_tokens": self.max_tokens_override or w.max_tokens,
+                }
+                for w in self.workloads
+            ],
             "concurrencies": self.concurrencies,
             "max_tokens_override": self.max_tokens_override,
             "temperature": self.temperature,

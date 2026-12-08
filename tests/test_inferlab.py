@@ -46,6 +46,16 @@ def test_long_context_prompt_hides_a_needle_in_the_middle():
     assert len(head) > 100 and len(tail) > 100, "needle must not sit at either edge"
 
 
+def test_workload_fingerprint_covers_prompt_and_effective_token_cap():
+    workload = workloads.resolve(["chat-short"])[0]
+    changed_prompt = workloads.Workload(
+        name=workload.name, prompt=workload.prompt + " changed", max_tokens=workload.max_tokens
+    )
+    assert workload.fingerprint() != changed_prompt.fingerprint()
+    assert workload.fingerprint(128) != workload.fingerprint(256)
+    assert workload.fingerprint() == workload.fingerprint(workload.max_tokens)
+
+
 def test_from_file_json_and_txt(tmp_path: Path):
     j = tmp_path / "w.json"
     j.write_text(json.dumps({"prompt": "hi", "max_tokens": 7}), encoding="utf-8")
@@ -294,6 +304,91 @@ def test_accuracy_result_reports_fraction():
     assert r.accuracy == 0.25
 
 
+def test_accuracy_records_every_scoring_failure(monkeypatch: pytest.MonkeyPatch):
+    import asyncio
+
+    import aiohttp
+
+    async def fail_scoring(**kwargs):
+        raise RuntimeError("scoring unavailable")
+
+    monkeypatch.setattr(quality, "_choice_logprobs", fail_scoring)
+    tasks = quality.load_tasks(["data/quality/tasks.json"])[:3]
+
+    async def go():
+        async with aiohttp.ClientSession() as session:
+            return await quality.accuracy(
+                session, url="http://unused", model="m", api_key="EMPTY", tasks=tasks
+            )
+
+    result = asyncio.run(go())
+    assert result.expected == 3
+    assert result.failed == 3
+    assert result.total == 0
+    assert result.correct == 0
+    assert result.to_dict()["expected"] == 3
+
+
+def _quality_delta_payload() -> dict:
+    return {
+        "schema": "inferlab.quality/1",
+        "backend": "candidate",
+        "model": "m",
+        "evaluation": {
+            "tasks": {"sha256": "a" * 64, "count": 26},
+            "perplexity": {"sha256": "c" * 64, "window_chars": 1800},
+        },
+        "accuracy": {
+            "accuracy": 1.0,
+            "total": 26,
+            "correct": 26,
+            "expected": 26,
+            "failed": 0,
+        },
+        "perplexity": {
+            "mean_nll": 1.0,
+            "perplexity": math.exp(1.0),
+            "tokens": 100,
+            "windows": 1,
+            "complete": True,
+        },
+    }
+
+
+def test_standalone_quality_deltas_require_matching_task_content():
+    baseline = _quality_delta_payload()
+    current = _quality_delta_payload()
+    current["evaluation"]["tasks"]["sha256"] = "b" * 64
+    result = quality.add_baseline_deltas(current, baseline)
+    assert "accuracy" not in result.get("delta", {})
+    assert any("task" in issue or "accuracy" in issue for issue in result["incomparable"])
+
+
+def test_standalone_quality_deltas_require_matching_perplexity_windows():
+    baseline = _quality_delta_payload()
+    current = _quality_delta_payload()
+    current["evaluation"]["perplexity"]["window_chars"] = 900
+    result = quality.add_baseline_deltas(current, baseline)
+    assert "mean_nll" not in result.get("delta", {})
+    assert "perplexity" not in result.get("delta", {})
+    assert any("window" in issue for issue in result["incomparable"])
+
+
+def test_standalone_quality_deltas_reject_partial_accuracy():
+    baseline = _quality_delta_payload()
+    current = _quality_delta_payload()
+    current["accuracy"] = {
+        "accuracy": 1.0,
+        "total": 1,
+        "correct": 1,
+        "expected": 26,
+        "failed": 25,
+    }
+    result = quality.add_baseline_deltas(current, baseline)
+    assert "accuracy" not in result.get("delta", {})
+    assert any("partial" in issue for issue in result["incomparable"])
+
+
 # --------------------------------------------------------------------------------------
 # recipes
 # --------------------------------------------------------------------------------------
@@ -371,12 +466,15 @@ def test_readme_documents_real_commands():
     """
     import shlex
 
+    from inferlab import gate
     from inferlab import report as report_module
 
     subcommand_to_module = {
         "bench": harness,
         "quality": quality,
         "report": report_module,
+        "compare": gate,
+        "gate": gate,
     }
     commands = _inferlab_commands()
     assert len(commands) >= 3, f"expected the README to document inferlab usage, got {commands}"

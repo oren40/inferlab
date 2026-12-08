@@ -3,9 +3,10 @@
 Why this exists
 ---------------
 A benchmarking tool that has never been run end-to-end is a liability, not an asset.
-CI needs to prove that `inferlab bench`, `inferlab quality` and `inferlab report` work --
-that streaming is parsed, that usage is read, that perplexity is computed, that
-RESULTS.md regenerates -- without waiting for a 32 GB GPU to be free.
+CI needs to prove that `inferlab bench`, `inferlab quality`, `inferlab report` and
+`inferlab gate` work -- that streaming is parsed, that usage is read, that perplexity is computed,
+that RESULTS.md regenerates and that qualification reports render -- without waiting for a
+32 GB GPU to be free.
 
 So the harness is exercised against a deterministic fake server that speaks the same
 protocol. It produces numbers, but produces *no evidence*: the numbers describe this
@@ -56,6 +57,8 @@ class SyntheticConfig:
     report_top_logprobs: bool = True
     # True forces finish_reason="length", exercising the truncation guard.
     truncate: bool = False
+    # True drops one scored logprob, exercising the partial-perplexity guard.
+    partial_logprobs: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -66,6 +69,7 @@ class SyntheticConfig:
             "report_usage": self.report_usage,
             "report_top_logprobs": self.report_top_logprobs,
             "truncate": self.truncate,
+            "partial_logprobs": self.partial_logprobs,
         }
 
 
@@ -158,6 +162,8 @@ class SyntheticBackend:
             token_logprobs: list[float | None] = [None] + [
                 round(rng.uniform(-2.5, -0.5), 4) for _ in range(n_prompt_tokens - 1)
             ]
+            if self.cfg.partial_logprobs and len(token_logprobs) > 2:
+                token_logprobs[1] = None
             tokens = ["tok"] * n_prompt_tokens
         else:
             token_logprobs = [None]
@@ -224,6 +230,8 @@ class SyntheticRunResult:
     bench_path: str | None = None
     quality_path: str | None = None
     report_path: str | None = None
+    qualification_path: str | None = None
+    qualification_report_path: str | None = None
     n_bench_samples: int = 0
     notes: list[str] = field(default_factory=list)
 
@@ -233,7 +241,7 @@ async def run_pipeline_check(
     *,
     report_out: str | None = None,
 ) -> SyntheticRunResult:
-    """Exercise bench -> quality -> report against the synthetic backend.
+    """Exercise bench -> quality -> report -> gate against the synthetic backend.
 
     This is the CI smoke test. It proves the pipeline runs; it produces no evidence
     about any hardware.
@@ -265,7 +273,21 @@ async def run_pipeline_check(
     bench_path = str(out / "synthetic-bench.json")
     Path(bench_path).write_text(json.dumps(bench.to_dict(), indent=2), encoding="utf-8")
 
-    quality_payload: dict[str, Any] = {"schema": "inferlab.quality/1"}
+    corpus = " ".join(_WORDS * 20)
+    tasks = _quality.load_tasks(["data/quality/tasks.json"])
+    quality_payload: dict[str, Any] = {
+        "schema": "inferlab.quality/1",
+        "backend": "synthetic-pipeline-check",
+        "model": DEFAULT_MODEL,
+        "synthetic": True,
+        "evaluation": {
+            "tasks": {"sha256": _quality.tasks_fingerprint(tasks), "count": len(tasks)},
+            "perplexity": {
+                "sha256": _quality.corpus_fingerprint(corpus),
+                "window_chars": 1800,
+            },
+        },
+    }
     async with SyntheticBackend() as (_, url), aiohttp.ClientSession() as session:
         try:
             ppl = await _quality.perplexity(
@@ -273,16 +295,9 @@ async def run_pipeline_check(
                 url=url,
                 model=DEFAULT_MODEL,
                 api_key="EMPTY",
-                text=" ".join(_WORDS * 20),
+                text=corpus,
             )
-            quality_payload.update(
-                {
-                    "backend": "synthetic-pipeline-check",
-                    "model": DEFAULT_MODEL,
-                    "synthetic": True,
-                    "perplexity": ppl.to_dict(),
-                }
-            )
+            quality_payload["perplexity"] = ppl.to_dict()
         except Exception as exc:  # noqa: BLE001 - a synthetic failure is a CI signal
             notes.append(f"perplexity path failed: {type(exc).__name__}: {exc}")
 
@@ -292,7 +307,7 @@ async def run_pipeline_check(
                 url=url,
                 model=DEFAULT_MODEL,
                 api_key="EMPTY",
-                tasks=_quality.load_tasks(["data/quality/tasks.json"]),
+                tasks=tasks,
             )
             quality_payload.update({"accuracy": acc.to_dict()})
         except Exception as exc:  # noqa: BLE001
@@ -301,7 +316,11 @@ async def run_pipeline_check(
     quality_path = str(out / "synthetic-quality.json")
     Path(quality_path).write_text(json.dumps(quality_payload, indent=2), encoding="utf-8")
 
+    qualification_path: str | None = None
+    qualification_report_path: str | None = None
     if report_out:
+        from . import gate as _gate
+
         bench_results = _report.load_results([bench_path])
         quality_results = _report.load_results([quality_path])
         leaked = [
@@ -319,11 +338,40 @@ async def run_pipeline_check(
         Path(report_out).parent.mkdir(parents=True, exist_ok=True)
         Path(report_out).write_text(text, encoding="utf-8")
 
+        qualification = _gate.compare_results(
+            bench.to_dict(),
+            bench.to_dict(),
+            baseline_quality=quality_payload,
+            candidate_quality=quality_payload,
+            policy={
+                "schema": _gate.POLICY_SCHEMA,
+                "performance": {"max_failed_requests": 0, "max_truncated_requests": 0},
+                "quality": {"max_accuracy_drop": 0, "max_mean_nll_delta": 0},
+            },
+            allow_synthetic=True,
+            mode="self-test",
+        )
+        qualification_path = str(out / "synthetic-qualification.json")
+        Path(qualification_path).write_text(
+            json.dumps(qualification, indent=2), encoding="utf-8"
+        )
+        qualification_report_path = str(
+            Path(report_out).with_suffix(".qualification.html")
+        )
+        Path(qualification_report_path).write_text(
+            _gate.render_html(qualification, "InferLab Synthetic Pipeline Qualification"),
+            encoding="utf-8",
+        )
+        if qualification["status"] != "PASS":
+            notes.append("synthetic qualification gate failed; inspect its JSON and HTML report")
+
     return SyntheticRunResult(
         backend_url=url,
         bench_path=bench_path,
         quality_path=quality_path,
         report_path=report_out,
+        qualification_path=qualification_path,
+        qualification_report_path=qualification_report_path,
         n_bench_samples=len(bench.samples),
         notes=notes,
     )
@@ -333,7 +381,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="inferlab self-test",
         description=(
-            "Validate the bench/quality/report pipeline against a synthetic "
+            "Validate the bench/quality/report/gate pipeline against a synthetic "
             "OpenAI-compatible server. Requires no GPU, no model and no network."
         ),
     )
@@ -366,6 +414,10 @@ def self_test_main(argv: Sequence[str] | None = None) -> int:
     print(f"quality json: {result.quality_path}")
     if result.report_path:
         print(f"report      : {result.report_path}")
+    if result.qualification_path:
+        print(f"gate json   : {result.qualification_path}")
+    if result.qualification_report_path:
+        print(f"gate report : {result.qualification_report_path}")
 
     if result.notes:
         print()
@@ -375,8 +427,8 @@ def self_test_main(argv: Sequence[str] | None = None) -> int:
         return 1
 
     print()
-    print("Pipeline OK: streaming parse, token counting, perplexity, accuracy scoring")
-    print("and report generation all ran end to end.")
+    print("Pipeline OK: streaming parse, token counting, perplexity, accuracy scoring,")
+    print("report generation and deployment qualification all ran end to end.")
     return 0
 
 

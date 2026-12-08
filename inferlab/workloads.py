@@ -6,6 +6,8 @@ therefore comparable numbers.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import random
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -29,6 +31,17 @@ class Workload:
     @property
     def approx_tokens(self) -> int:
         return len(self.prompt) // CHARS_PER_TOKEN
+
+    def fingerprint(self, max_tokens_override: int | None = None) -> str:
+        """Hash the actual prompt and effective generation cap, not the display name."""
+        effective_max_tokens = max_tokens_override or self.max_tokens
+        canonical = json.dumps(
+            {"prompt": self.prompt, "max_tokens": effective_max_tokens},
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        return hashlib.sha256(canonical).hexdigest()
 
 
 _SHORT_CHAT = "Explain the difference between prefill and decode in LLM inference, in three sentences."

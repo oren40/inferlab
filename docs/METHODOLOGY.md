@@ -100,7 +100,9 @@ log-probability of each candidate letter at that position is compared.
 This is deliberately not "ask the model to answer and parse the letter". Free-form parsing depends
 on the model's verbosity, on stop tokens, and on how forgiving the parser is -- which means it
 depends on the quantization, which is exactly the variable under test. Log-prob scoring is
-deterministic, temperature-independent, and comparable across engines.
+deterministic, temperature-independent, and comparable across engines. If the server does not
+return a finite log-probability for every candidate letter, that task is recorded as a scoring
+failure rather than assigned a fabricated score.
 
 ## Concurrency
 
@@ -171,6 +173,26 @@ quantization damage, and let the task-accuracy row answer whether the model stil
 
 This is why `inferlab quality` reports both, and why neither is presented as a substitute for the
 other.
+
+## Deployment qualification
+
+`inferlab gate` compares baseline and candidate artifacts using the same workload/concurrency rows.
+It checks generation settings and token-counting provenance before applying absolute SLOs and
+relative regression budgets. A missing required value is a failed check, not a skipped one.
+
+Quality JSON records a content hash of the ordered task set, plus the perplexity corpus hash and
+window size. Relative quality gates require those values to match; identical task counts alone are
+not evidence that two runs evaluated the same tasks. Accuracy also records expected, scored and
+failed task counts, and perplexity is marked complete only after every returned token in every
+window is scored. Partial evaluations cannot satisfy a quality gate.
+
+Benchmark JSON records a SHA-256 of each workload's actual prompt and effective generation cap.
+Gate comparisons require these workload fingerprints to match, not merely workload names. See
+[QUALIFICATION.md](QUALIFICATION.md) for rule definitions, exit codes and report generation.
+
+A qualification PASS is scoped to its input artifacts and policy. It does not turn the small task
+set into a comprehensive capability evaluation, and synthetic pipeline results cannot qualify as
+hardware evidence without an explicit testing override that leaves them labeled synthetic.
 
 ## Reproducing a row
 

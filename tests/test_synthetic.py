@@ -9,6 +9,8 @@ import asyncio
 import json
 from pathlib import Path
 
+import pytest
+
 from inferlab import harness as _harness
 from inferlab import report as _report
 from inferlab import testing as _testing
@@ -180,6 +182,49 @@ def test_synthetic_backend_scores_quality():
     assert acc.total == 26, f"expected all 26 tasks scored, got {acc.total}"
 
 
+def test_missing_option_logprobs_mark_tasks_failed_not_correct():
+    async def go():
+        import aiohttp
+
+        from inferlab import quality
+
+        cfg = _testing.SyntheticConfig(report_top_logprobs=False)
+        async with _testing.SyntheticBackend(cfg) as (_, url), aiohttp.ClientSession() as session:
+            return await quality.accuracy(
+                session,
+                url=url,
+                model="m",
+                api_key="EMPTY",
+                tasks=quality.load_tasks(["data/quality/tasks.json"])[:3],
+            )
+
+    result = asyncio.run(go())
+    assert result.expected == 3
+    assert result.failed == 3
+    assert result.total == 0
+    assert result.correct == 0
+
+
+def test_partial_logprobs_abort_perplexity_instead_of_dropping_tokens():
+    async def go():
+        import aiohttp
+
+        from inferlab import quality
+
+        cfg = _testing.SyntheticConfig(partial_logprobs=True)
+        async with _testing.SyntheticBackend(cfg) as (_, url), aiohttp.ClientSession() as session:
+            return await quality.perplexity(
+                session,
+                url=url,
+                model="m",
+                api_key="EMPTY",
+                text="hello world " * 50,
+            )
+
+    with pytest.raises(RuntimeError, match="partial perplexity"):
+        asyncio.run(go())
+
+
 def test_pipeline_check_runs_end_to_end(tmp_path: Path):
     outdir = str(tmp_path / "syn")
     report_out = str(tmp_path / "SELF-TEST.md")
@@ -190,6 +235,14 @@ def test_pipeline_check_runs_end_to_end(tmp_path: Path):
     assert Path(result.bench_path or "").exists()
     assert Path(result.quality_path or "").exists()
     assert Path(report_out).exists()
+    assert Path(result.qualification_path or "").exists()
+    assert Path(result.qualification_report_path or "").exists()
+
+    qualification = json.loads(Path(result.qualification_path or "").read_text(encoding="utf-8"))
+    assert qualification["status"] == "PASS"
+    assert qualification["synthetic"] is True
+    qualification_html = Path(result.qualification_report_path or "").read_text(encoding="utf-8")
+    assert "not a hardware benchmark" in qualification_html
 
     bench = json.loads(Path(result.bench_path or "").read_text(encoding="utf-8"))
     assert bench["config"]["synthetic"] is True

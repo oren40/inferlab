@@ -16,6 +16,8 @@ reason.
 - Measured: TTFT, decode tok/s, end-to-end throughput, peak VRAM, KV-cache efficiency,
   perplexity delta, task accuracy
 - Output: machine-readable JSON + human-readable tables in [`docs/RESULTS.md`](docs/RESULTS.md)
+- Deployment qualification: baseline/candidate comparison, Pass/Fail policy gates, and standalone
+  HTML reports with evidence hashes — see [`docs/QUALIFICATION.md`](docs/QUALIFICATION.md)
 
 ---
 
@@ -167,6 +169,23 @@ inferlab quality \
 inferlab report results/*.json --out docs/RESULTS.md
 ```
 
+**5. Qualify a candidate against production:**
+
+```bash
+inferlab gate \
+  --baseline results/vllm-bf16-baseline.json \
+  --candidate results/vllm-fp8.json \
+  --baseline-quality results/quality-vllm-bf16-baseline.json \
+  --candidate-quality results/quality-vllm-fp8.json \
+  --policy configs/qualification.yaml \
+  --json artifacts/qualification.json \
+  --html artifacts/qualification.html
+```
+
+The gate exits 1 when a check fails, including when required evidence is missing. The HTML report
+is standalone and can be saved as PDF from a browser. See
+[`docs/QUALIFICATION.md`](docs/QUALIFICATION.md) for all policy rules and exit codes.
+
 Everything is driven by CLI flags or [`configs/default.yaml`](configs/default.yaml) --
 no notebook state, no manual transcription, no results that cannot be reproduced from the repo.
 
@@ -183,6 +202,7 @@ pressure either work or fall apart.
 - [x] Perplexity delta vs. BF16 reference
 - [x] Task-accuracy guardrail
 - [x] Report generator (`docs/RESULTS.md`)
+- [x] Baseline/candidate comparison and deployment qualification gate with printable HTML reports
 - [x] `inferlab self-test` -- full pipeline validation against a synthetic server, no GPU needed
 - [ ] Speculative decoding / MTP comparison
 - [ ] Multi-GPU (TP=2) scaling records
