@@ -31,9 +31,10 @@ configs:
     backend: vllm-nvfp4
     description: NVFP4 weights, FP8 KV-cache, chunked prefill, 24k context
     notes: |
-      The configuration the resume headline number comes from. FP8 KV-cache is what makes 24k
+      The configuration the resume headline is meant to rest on. FP8 KV-cache is what makes 24k
       context fit in 32 GB next to NVFP4 weights; chunked prefill is what keeps a long-context
-      request from stalling short ones.
+      request from stalling short ones. Until a row exists in docs/RESULTS.md, it is a plan,
+      not a result.
 
   vllm-fp8:
     engine: vllm

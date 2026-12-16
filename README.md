@@ -5,16 +5,17 @@
 [![CI](https://github.com/oren40/inferlab/actions/workflows/ci.yml/badge.svg)](https://github.com/oren40/inferlab/actions/workflows/ci.yml)
 
 Answers one question that vendor blogs avoid: *what is the actual latency / throughput / VRAM /
-quality trade-off of each inference engine and each quantization format on the exact hardware I own?*
+quality trade-off of each inference engine and each quantization format on the exact hardware you
+own?*
 
-`inferlab` runs identical workloads across **vLLM, SGLang, TensorRT-LLM, llama.cpp**, on
-**NVFP4 / FP8 / GGUF** weights, and -- critically -- measures the **quality cost** of every
+`inferlab` is built to run identical workloads across **vLLM, SGLang, TensorRT-LLM, llama.cpp**,
+on **NVFP4 / FP8 / GGUF** weights, and -- critically -- to measure the **quality cost** of every
 optimization, not just the speed win. A 300 tok/s number is meaningless if the model forgot how to
 reason.
 
 - Target hardware: **1x NVIDIA RTX 5090 (32 GB)** -- GPU access pending; every measured row states
   the hardware it actually ran on in its backend label
-- Measured: TTFT, decode tok/s, end-to-end throughput, peak VRAM, KV-cache efficiency,
+- Measured: TTFT, decode tok/s, end-to-end throughput, peak VRAM, concurrency sweep,
   perplexity delta, task accuracy
 - Output: machine-readable JSON + human-readable tables in [`docs/RESULTS.md`](docs/RESULTS.md)
 - Deployment qualification: baseline/candidate comparison, Pass/Fail policy gates, and standalone
@@ -40,7 +41,8 @@ current state; if the two disagree, `docs/RESULTS.md` wins.
 proves the harness works and is deliberately kept out of the measured table -- see the
 'Pipeline verification' note in [docs/RESULTS.md](docs/RESULTS.md).
 
-Full data, per-config launch commands and raw JSON: [`docs/RESULTS.md`](docs/RESULTS.md)
+Raw JSON: [`results/`](results). Launch commands: [`backends/`](backends/README.md). Generated
+table and provenance: [`docs/RESULTS.md`](docs/RESULTS.md).
 
 Third-party reports for the same model on the same GPU are collected separately in
 [`docs/COMMUNITY-REPORTS.md`](docs/COMMUNITY-REPORTS.md). They are cited, not measured here, and
