@@ -65,10 +65,10 @@ plain-run observation is 88.0.
 | [Runpod, vendor](https://www.runpod.io/blog/inkling-2-mini-on-runpod) | vLLM, NVFP4/MXFP8 | 169.3 | median of 15 requests |
 | [llm-bench.io](https://llm-bench.io/benchmarks/cmwsrlji800zq01lmvi1k9o8m) | llama.cpp, 262k ctx | 357.9 | reported peak; quant unstated |
 
-These are **priors, not measurements**. Sources, the tail (a 5 tok/s run and a 7.6 tok/s build
-regression) and the caveats are in [docs/COMMUNITY-REPORTS.md](docs/COMMUNITY-REPORTS.md). The first
-measured 5090 run is pre-registered to land in **80-200 tok/s**, or the config is wrong -- not the
-model.
+These are **priors, not measurements**. Sources, the tail (a 5.0 tok/s run that looped for five
+hours; a build change that cut 42.9 tok/s to 7.6 -- 5.6x on the same card) and the caveats are in
+[docs/COMMUNITY-REPORTS.md](docs/COMMUNITY-REPORTS.md). The first measured 5090 run is
+pre-registered to land in **80-200 tok/s**, or the config is wrong -- not the model.
 
 ---
 
