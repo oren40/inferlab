@@ -66,6 +66,9 @@ that looped for five hours; a build change that cut 42.9 tok/s to 7.6 -- 5.6x on
 the caveats are in [docs/COMMUNITY-REPORTS.md](docs/COMMUNITY-REPORTS.md). The first measured 5090
 run is pre-registered to land in **80-200 tok/s**, or the config is wrong -- not the model.
 
+Engine and model developers can request an independent run. The first request, AmaFloat, has a
+pre-registered protocol and no hardware yet: [docs/BENCH-REQUESTS.md](docs/BENCH-REQUESTS.md).
+
 ---
 
 ## Why this exists
