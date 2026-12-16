@@ -1,7 +1,7 @@
-# Harness validation: one real run, no GPU
+# Harness validation: one real run on CPU
 
-> **This is not a benchmark result.** It is a real end-to-end run of the harness on hardware that
-> was available, kept to prove the pipeline works against a live server. It is excluded from
+> **This is not a benchmark result.** It is a real end-to-end run of the harness against a live
+> server, kept to prove the pipeline works. It is excluded from
 > [RESULTS.md](RESULTS.md) by location: the raw JSON lives in `validation/`, not `results/`.
 > Nothing in this file is a 5090 number, and nothing here should be quoted as one.
 

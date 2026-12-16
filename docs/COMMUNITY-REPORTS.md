@@ -11,7 +11,7 @@ RTX 5090, 32 GB.
 
 ## Why this page exists
 
-`docs/RESULTS.md` has no first-party GPU rows yet; the harness validation run lives in
+`docs/RESULTS.md` has no measured rows yet; the harness validation run lives in
 [VALIDATION.md](VALIDATION.md) -- so the honest answer to "what should a 5090 run look like?" is a
 range, not a number. Publishing
 that range with sources is more useful than publishing one unattributed figure -- and it makes the

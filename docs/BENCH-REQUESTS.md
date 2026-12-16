@@ -12,7 +12,7 @@ goes in `results/`, the generated table in [RESULTS.md](RESULTS.md), and the wri
 [AmaFloat](https://github.com/AmaLS367/AmaFloat)
 **Request:** [inferlab#1](https://github.com/oren40/inferlab/issues/1) -- decode and prefill
 throughput, TTFT, VRAM and RAM consumption, perplexity, on an RTX 5090.
-**Status:** protocol written 2026-12-16; requester questions open; GPU access pending.
+**Status:** protocol written 2026-12-16; requester questions open; no measured row yet.
 
 ### What is being tested
 
@@ -72,9 +72,9 @@ result and will be published as such. No best-of-N, no dropping the run that loo
 - Commit or revision to pin for AmaFloat and each model.
 - Prompt-logprob support (`echo=true, max_tokens=0`) for corpus PPL.
 - Recommended build flags for sm_120 (RTX 5090).
-- Whether the requester can provide a cloud 5090 or credits for an independent run. If not, the run
-  is rented and paid for by this project.
+- Whether the requester can provide a cloud 5090 or credits, so the run can be repeated on a second
+  independent instance.
 
 ### Status log
 
-- 2026-12-16: protocol written; requester questions open; hardware not yet available.
+- 2026-12-16: protocol written; requester questions open; no measured row yet.

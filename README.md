@@ -13,8 +13,8 @@ on **NVFP4 / FP8 / GGUF** weights, and -- critically -- to measure the **quality
 optimization, not just the speed win. A 300 tok/s number is meaningless if the model forgot how to
 reason.
 
-- Target hardware: **1x NVIDIA RTX 5090 (32 GB)** -- GPU access pending; every measured row states
-  the hardware it actually ran on in its backend label
+- Reference hardware: **1x NVIDIA RTX 5090 (32 GB)**, the card every row in the table is meant to be
+  read against; each row states the hardware it actually ran on in its backend label
 - Measured: TTFT, decode tok/s, end-to-end throughput, peak VRAM, concurrency sweep,
   perplexity delta, task accuracy
 - Output: machine-readable JSON + human-readable tables in [`docs/RESULTS.md`](docs/RESULTS.md)
@@ -30,10 +30,10 @@ reason.
 
 ## Results
 
-> **Status:** no first-party GPU row yet. The harness is built and has been run end to end against
-> a real server -- on a 2-core CPU with no NVIDIA card. That run is kept out of the measured table
-> on purpose and documented in [docs/VALIDATION.md](docs/VALIDATION.md). The RTX 5090 rows are
-> pending GPU access and are deliberately left out rather than filled with estimates.
+> **Status:** the measured table begins with the first 5090 run, and nothing is published until that
+> run is measured. The harness itself is already proven end to end against a live server -- a 2-core
+> CPU with no NVIDIA card -- and that run is kept out of the measured table on purpose and documented
+> in [docs/VALIDATION.md](docs/VALIDATION.md). No 5090 row is written from estimates.
 
 `inferlab report` generates the measured table in [docs/RESULTS.md](docs/RESULTS.md) from
 `results/*.json`. It will contain the first 5090 row the moment a run lands; there are no
