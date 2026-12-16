@@ -75,7 +75,7 @@ def test_synthetic_rows_never_reach_the_measured_table():
     assert "synthetic-pipeline-check" not in md, (
         "a synthetic row leaked into the measured-results table"
     )
-    assert "_no results yet_" in md
+    assert "No measured row yet" in md
 
     qmd = _report.render_quality(
         [{"schema": "inferlab.quality/1", "synthetic": True, "backend": "synthetic-x",
@@ -251,4 +251,4 @@ def test_pipeline_check_runs_end_to_end(tmp_path: Path):
     assert "Pipeline verification" in text
     assert "NOT a benchmark result" in text
     # The mock must not appear as a measured row
-    assert text.count("| _no results yet_ |") >= 1
+    assert "No measured row yet" in text
