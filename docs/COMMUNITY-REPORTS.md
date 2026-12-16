@@ -19,7 +19,7 @@ is wrong, or the community is.
 This page is also a demonstration of the repo's rule. A number without its config is not a
 measurement; it is a rumour with a decimal point.
 
-![Third-party RTX 5090 decode throughput for Inkling-2-Mini](assets/community-5090-spread.svg)
+![Third-party RTX 5090 decode throughput for Inkling-2-Mini](assets/community-5090-spread-2026-12.svg)
 
 *Third-party reports only. The shaded band is the pre-registered range for the first inferlab run,
 not a target and not a result.*
