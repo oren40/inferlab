@@ -124,6 +124,11 @@ it does not:
   they account for chat-template tokens, and in whether `prompt_tokens` includes
   them. Compare rows with the same engine version and the same workload, and read
   the `token_source` field in the JSON before comparing across engines.
+- **Quality path assumes prompt scoring is supported.** `inferlab quality` scores prompt tokens with
+  `echo=True, max_tokens=0`. Server implementations differ: llama.cpp 0.2.90 treated `0` as
+  unbounded and kept generating in our test. Verify that combination on your engine before quoting
+  a quality number; the path is CI-verified against the synthetic server, not yet against every
+  real backend.
 - **No speculative decoding / MTP bench yet.** Decode throughput rows are plain
   greedy single-stream decode.
 
