@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="430" viewBox="0 0 960 430" role="img" aria-labelledby="title desc">
+  <title id="title">Third-party RTX 5090 decode throughput for Inkling-2-Mini spans 88 to 358 tok/s</title>
+  <desc id="desc">Horizontal bar chart of four published third-party reports. Decode throughput is 88.0, 101.0, 169.3 and 357.9 tokens per second. A shaded band marks the pre-registered 80 to 200 band for the first inferlab run. The 357.9 report is the outlier and does not state its quantization.</desc>
+
+  <rect width="960" height="430" fill="#ffffff"/>
+
+  <text x="40" y="38" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="24" font-weight="700" fill="#0f172a">Same model. Same RTX 5090. 4.1x apart.</text>
+  <text x="40" y="62" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="13" fill="#475467">Published decode throughput for Inkling-2-Mini (26B-A3.4B) &#183; third-party reports, not inferlab measurements</text>
+
+  <!-- pre-registered band 80-200 tok/s -->
+  <rect x="378" y="96" width="192" height="254" fill="#dcfce7" opacity="0.65"/>
+  <line x1="378" y1="96" x2="378" y2="350" stroke="#86efac" stroke-width="1" stroke-dasharray="4 4"/>
+  <line x1="570" y1="96" x2="570" y2="350" stroke="#86efac" stroke-width="1" stroke-dasharray="4 4"/>
+  <text x="378" y="88" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="11" font-weight="600" fill="#15803d">pre-registered band for the first run: 80&#8211;200 tok/s</text>
+
+  <!-- grid and axis -->
+  <g stroke="#eef2f7" stroke-width="1">
+    <line x1="250" y1="96" x2="250" y2="350"/>
+    <line x1="410" y1="96" x2="410" y2="350"/>
+    <line x1="570" y1="96" x2="570" y2="350"/>
+    <line x1="730" y1="96" x2="730" y2="350"/>
+    <line x1="890" y1="96" x2="890" y2="350"/>
+  </g>
+  <line x1="250" y1="350" x2="890" y2="350" stroke="#cbd5e1" stroke-width="1"/>
+  <g font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="11" fill="#667085" text-anchor="middle">
+    <text x="250" y="372">0</text>
+    <text x="410" y="372">100</text>
+    <text x="570" y="372">200</text>
+    <text x="730" y="372">300</text>
+    <text x="890" y="372">400</text>
+  </g>
+  <text x="890" y="392" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="10" fill="#98a2b3" text-anchor="end">decode tokens / second</text>
+
+  <!-- bars -->
+  <g>
+    <text x="238" y="133" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="end">llamaperf &#183; plain run</text>
+    <text x="238" y="148" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="11" fill="#667085" text-anchor="end">llama.cpp, 4-bit GGUF</text>
+    <rect x="250" y="118" width="140.8" height="34" rx="4" fill="#3b82f6"/>
+    <text x="398" y="140" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="13" font-weight="700" fill="#0f172a">88.0</text>
+  </g>
+
+  <g>
+    <text x="238" y="191" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="end">llamaperf &#183; agent loop</text>
+    <text x="238" y="206" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="11" fill="#667085" text-anchor="end">llama.cpp, AD-Q6_K</text>
+    <rect x="250" y="176" width="161.6" height="34" rx="4" fill="#3b82f6"/>
+    <text x="419" y="198" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="13" font-weight="700" fill="#0f172a">101.0</text>
+  </g>
+
+  <g>
+    <text x="238" y="249" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="end">Runpod &#183; vendor run</text>
+    <text x="238" y="264" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="11" fill="#667085" text-anchor="end">vLLM, NVFP4 / MXFP8</text>
+    <rect x="250" y="234" width="270.9" height="34" rx="4" fill="#3b82f6"/>
+    <text x="529" y="256" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="13" font-weight="700" fill="#0f172a">169.3</text>
+  </g>
+
+  <g>
+    <text x="238" y="307" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#0f172a" text-anchor="end">llm-bench.io &#183; reported peak</text>
+    <text x="238" y="322" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="11" fill="#b45309" text-anchor="end">llama.cpp, 262k context, quant unstated</text>
+    <rect x="250" y="292" width="572.6" height="34" rx="4" fill="#f59e0b"/>
+    <text x="830" y="314" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="13" font-weight="700" fill="#0f172a">357.9</text>
+  </g>
+
+  <text x="40" y="414" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="10.5" fill="#667085">Sources and caveats: docs/COMMUNITY-REPORTS.md &#183; one run per configuration except the vendor median-of-15 &#183; 357.9 is one reported run, not a typical case.</text>
+</svg>

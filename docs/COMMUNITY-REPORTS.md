@@ -19,11 +19,16 @@ is wrong, or the community is.
 This page is also a demonstration of the repo's rule. A number without its config is not a
 measurement; it is a rumour with a decimal point.
 
+![Third-party RTX 5090 decode throughput for Inkling-2-Mini](assets/community-5090-spread.svg)
+
+*Third-party reports only. The shaded band is the pre-registered range for the first inferlab run,
+not a target and not a result.*
+
 ## The same model, the same card: 88 to 358 tok/s
 
 | Source | Engine / build | Quant | Context | n | Decode (tok/s) | Prefill (tok/s) | TTFT | Peak VRAM | Caveat |
 |---|---|---|---|---|---|---|---|---|---|
-| [llamaperf, plain-run median](https://llamaperf.com/model/inkling-2-mini) | not stated | 4-bit | -- | 1 | **88.0** | 1,284.4 | -- | -- | Plain run: one request, no speculative decoding, whole model resident |
+| [llamaperf, plain run](https://llamaperf.com/model/inkling-2-mini) | not stated | 4-bit | -- | 1 | **88.0** | 1,284.4 | -- | -- | Plain run: one request, no speculative decoding, whole model resident |
 | [llamaperf, Blender agent loop](https://llamaperf.com/report/6a2dc834-2521-423d-82a8-566a5b3f3fe6) | llama.cpp b12810 | AD-Q6_K GGUF | -- | 1 per quant | **101.0** | -- | -- | -- | Autonomous scene build with up to 6 self-repairs; AD-Q4_K 105, AD-Q5_K 105, Q8_0 97. Author: "results may be luck" |
 | [llm-bench.io](https://llm-bench.io/benchmarks/cmwsrlji800zq01lmvi1k9o8m) | llama.cpp basalt 0.5.6 | not stated | 262,144 | 1 | **357.9** | 7,167.4 | 84 ms | 24.1 GB | Quant and speculative-decoding state not reported; one run |
 | [Runpod, vendor-run](https://www.runpod.io/blog/inkling-2-mini-on-runpod) | vLLM, native weights | NVFP4 / MXFP8 | 120k | 15 | **169.3** | -- | -- | -- | Median of 15 requests (5 prompts x 3 runs), one at a time. Vendor, not community |
@@ -42,9 +47,10 @@ wrong. They are not the same measurement.
 - **357.9 cannot be compared as described.** The run does not state its quant, and does not say
   whether speculative decoding or MTP was on. Both change decode throughput by multiples. It is a
   real observation, but not a config anyone can re-run from the page.
-- **Peak is not average.** The same aggregator's model page reports 357.9 as the *peak* of 20 runs
-  and **74.4 tok/s as the average across those runs**, with an average output of 32,137 tokens per
-  run over 9m13s. Its own summary says the headline is not the typical case.
+- **Peak is not average.** The aggregator's model page lists 20 runs across 7 GPUs: 357.9 tok/s is
+  the peak, and the average across that mixed set is **74.4 tok/s** (average output 32,137 tokens
+  over 9m13s). The peak is a 5090 observation; 74.4 is not a 5090 average. A peak drawn from a
+  mixed population is not a typical number -- which is the point.
 - **Every row is a single run per configuration** (the Blender report ran each of four quants
   once) except the vendor's median-of-15. None reports p50/p95 over repeated identical runs, so
   none of them is a distribution.
@@ -80,9 +86,9 @@ Not comparable to the 5090 rows, or to each other. Included because they show th
 
 | Hardware | Engine / quant | Decode (tok/s) | Note |
 |---|---|---|---|
-| RTX PRO 6000 96 GB | llama.cpp, 4-bit, plain | 131.6 | llamaperf plain median, 1 run |
+| RTX PRO 6000 96 GB | llama.cpp, 4-bit, plain | 131.6 | llamaperf plain, 1 run |
 | RTX PRO 6000 96 GB | SGLang, native, speculative decoding | 180 (268 on code) | Vendor-run, median of 15 |
-| RTX 3090 Ti 24 GB | 4-bit, plain | 131.0 | llamaperf plain median, 1 run |
+| RTX 3090 Ti 24 GB | 4-bit, plain | 131.0 | llamaperf plain, 1 run |
 | Radeon AI PRO R9700 32 GB | Strata, SQ-20 | 70.9 single stream; **131.8 aggregate at 8** | 16.5 tok/s per agent, 657 ms median TTFT |
 | 2x RTX 5070 Ti | Basalt, 262k context | 160-230 | Multi-GPU, a range rather than a median |
 

@@ -21,6 +21,11 @@ reason.
 - Deployment qualification: baseline/candidate comparison, Pass/Fail policy gates, and standalone
   HTML reports with evidence hashes — see [`docs/QUALIFICATION.md`](docs/QUALIFICATION.md)
 
+> **The problem in one number:** published RTX 5090 decode throughput for the same 26B model spans
+> **88 to 358 tok/s (4.1x)** — same card, same month, different configs. A single benchmark number
+> is not a measurement. The [community baseline](docs/COMMUNITY-REPORTS.md) is what the first real
+> run has to explain.
+
 ---
 
 ## Results
@@ -44,10 +49,26 @@ proves the harness works and is deliberately kept out of the measured table -- s
 Raw JSON: [`results/`](results). Launch commands: [`backends/`](backends/README.md). Generated
 table and provenance: [`docs/RESULTS.md`](docs/RESULTS.md).
 
-Third-party reports for the same model on the same GPU are collected separately in
-[`docs/COMMUNITY-REPORTS.md`](docs/COMMUNITY-REPORTS.md). They are cited, not measured here, and
-never enter the table above. They exist to set the expected band -- 88 to 358 tok/s for the same
-model on the same card, depending on config -- so the first real run is falsifiable.
+### What the 5090 numbers already look like
+
+Same model, same card, same month: published decode throughput spans **88 to 358 tok/s (4.1x)**.
+None of those numbers is necessarily wrong. They are not the same measurement -- different engine,
+quant, context and token accounting. The 357.9 is one reported run whose quant is not stated; the
+plain-run observation is 88.0.
+
+![Third-party RTX 5090 decode throughput for Inkling-2-Mini](docs/assets/community-5090-spread.svg)
+
+| Third-party report | Engine / quant | Decode (tok/s) | What it is |
+|---|---|---|---|
+| [llamaperf, plain](https://llamaperf.com/model/inkling-2-mini) | llama.cpp, 4-bit | 88.0 | one plain request |
+| [llamaperf, agent loop](https://llamaperf.com/report/6a2dc834-2521-423d-82a8-566a5b3f3fe6) | llama.cpp, AD-Q6_K | 101.0 | long agent generations |
+| [Runpod, vendor](https://www.runpod.io/blog/inkling-2-mini-on-runpod) | vLLM, NVFP4/MXFP8 | 169.3 | median of 15 requests |
+| [llm-bench.io](https://llm-bench.io/benchmarks/cmwsrlji800zq01lmvi1k9o8m) | llama.cpp, 262k ctx | 357.9 | reported peak; quant unstated |
+
+These are **priors, not measurements**. Sources, the tail (a 5 tok/s run and a 7.6 tok/s build
+regression) and the caveats are in [docs/COMMUNITY-REPORTS.md](docs/COMMUNITY-REPORTS.md). The first
+measured 5090 run is pre-registered to land in **80-200 tok/s**, or the config is wrong -- not the
+model.
 
 ---
 
