@@ -10,10 +10,11 @@ first table are a single RTX 5090, 32 GB.
 
 ## Why this page exists
 
-`docs/RESULTS.md` is empty until the first hardware run lands, and the honest answer to "what
-should it look like?" is a range, not a number. Publishing that range with sources is more useful
-than publishing one unattributed figure -- and it makes the first real run falsifiable: either it
-lands where the community says it should, or the config is wrong, or the community is.
+`docs/RESULTS.md` has no 5090 rows yet -- only a CPU reference run that validates the harness --
+so the honest answer to "what should a 5090 run look like?" is a range, not a number. Publishing
+that range with sources is more useful than publishing one unattributed figure -- and it makes the
+first real GPU run falsifiable: either it lands where the community says it should, or the config
+is wrong, or the community is.
 
 This page is also a demonstration of the repo's rule. A number without its config is not a
 measurement; it is a rumour with a decimal point.

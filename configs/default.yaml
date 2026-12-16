@@ -1,9 +1,10 @@
 # inferlab run recipes.
 #
-# Each entry is a config that has actually been launched and measured on 1x RTX 5090.
-# A recipe here is a promise: `inferlab bench --config <name>` reproduces the row in
-# docs/RESULTS.md that carries the same label, provided the backend is already running with the
-# launch command in backends/README.md.
+# Each entry is a launch recipe for 1x RTX 5090. A recipe is not a measurement: rows in
+# docs/RESULTS.md name the config that produced them, and a recipe that has not produced a row
+# is still unmeasured.
+# `inferlab bench --config <name>` applies the recipe and records the label, provided the
+# backend is already running with the launch command in backends/README.md.
 #
 # Usage:
 #   inferlab bench --config vllm-nvfp4 --url http://localhost:8000 \

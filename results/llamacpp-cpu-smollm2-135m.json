@@ -1,0 +1,74 @@
+{
+  "schema": "inferlab.bench/1",
+  "timestamp": 1797418722.322138,
+  "harness_commit": "d395422",
+  "config": {
+    "url": "http://127.0.0.1:8001",
+    "model": "smollm2-135m",
+    "backend_label": "llamacpp-cpu-i3-7020u",
+    "engine": "llama.cpp",
+    "workloads": [
+      "chat-short"
+    ],
+    "workload_specs": [
+      {
+        "name": "chat-short",
+        "sha256": "8577a8aebf9d0236d4f8bfe71cea837c1d79444e8abbc07b96b979616b22bb15",
+        "max_tokens": 256
+      }
+    ],
+    "concurrencies": [
+      1
+    ],
+    "max_tokens_override": null,
+    "temperature": 0.0,
+    "runs": 3,
+    "warmup": 1,
+    "sample_vram": false
+  },
+  "vram": {
+    "enabled": false
+  },
+  "wall_time_s": 28.032363899983466,
+  "samples": [
+    {
+      "workload": "chat-short",
+      "concurrency": 1,
+      "prompt_tokens": 21,
+      "completion_tokens": 207,
+      "token_source": "chunk-count",
+      "ttft_ms": 43.78760000690818,
+      "total_ms": 7061.718499986455,
+      "decode_tps": 29.495873206817024,
+      "e2e_tps": 29.312978137035206,
+      "error": null,
+      "finish_reason": "stop"
+    },
+    {
+      "workload": "chat-short",
+      "concurrency": 1,
+      "prompt_tokens": 21,
+      "completion_tokens": 207,
+      "token_source": "chunk-count",
+      "ttft_ms": 47.16269997879863,
+      "total_ms": 6988.566599902697,
+      "decode_tps": 29.821056804124225,
+      "e2e_tps": 29.61980787346036,
+      "error": null,
+      "finish_reason": "stop"
+    },
+    {
+      "workload": "chat-short",
+      "concurrency": 1,
+      "prompt_tokens": 21,
+      "completion_tokens": 207,
+      "token_source": "chunk-count",
+      "ttft_ms": 41.91920009907335,
+      "total_ms": 6979.233500082046,
+      "decode_tps": 29.838636545630933,
+      "e2e_tps": 29.659417470065527,
+      "error": null,
+      "finish_reason": "stop"
+    }
+  ]
+}

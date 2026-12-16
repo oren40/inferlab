@@ -6,30 +6,7 @@ column is measured and what it does and does not tell you.
 
 | Engine | Backend label | Workload | Model | Conc | n | TTFT p50 (ms) | TTFT p95 (ms) | Decode p50 (tok/s) | Decode p95 (tok/s) | E2E p50 (tok/s) | Peak VRAM (GB) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| _no results yet_ | - | - | - | - | - | - | - | - | - | - | - |
-
-Nothing has been benchmarked on real hardware yet. Start a backend (see
-`backends/README.md`), then:
-
-```bash
-inferlab bench --backend <label> --engine vllm --json results/<label>.json
-inferlab report results/*.json --out docs/RESULTS.md
-```
-
-### The pipeline itself is verified
-
-The table above is empty because no GPU benchmark has been published -- not
-because the harness is untested. CI runs the whole pipeline (streaming parse,
-token counting, perplexity, accuracy scoring, report generation) against a
-deterministic synthetic server, and asserts that no synthetic row can ever
-reach this table. Reproduce it locally, no GPU required:
-
-```bash
-inferlab self-test
-```
-
-That produces numbers. It produces no evidence about any model, engine or GPU,
-and it is deliberately kept out of the table above.
+| llama.cpp | llamacpp-cpu-i3-7020u | chat-short | smollm2-135m | 1 | 3 | 44 | 47 | 29.8 | 29.8 | 29.6 | - |
 
 Third-party reports for the same model and GPU are collected in
 [COMMUNITY-REPORTS.md](COMMUNITY-REPORTS.md). They are cited, not measured here, and
@@ -39,6 +16,7 @@ never enter this table.
 
 | Backend | URL | Runs | Warmup | Harness commit |
 |---|---|---|---|---|
+| llamacpp-cpu-i3-7020u | http://127.0.0.1:8001 | 3 | 1 | d395422 |
 
 ## Notes on reading this table
 
@@ -55,5 +33,5 @@ never enter this table.
 - **Concurrency.** A single-request number describes a demo. Only the higher-concurrency
   rows describe a server.
 - **Quality.** Speed rows here say nothing about whether the config is still correct.
-  Cross-check every entry against the quality table below.
+  Run `inferlab quality` on the same server and read it alongside the row.
 

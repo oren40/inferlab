@@ -202,6 +202,19 @@ def test_report_recomputes_aggregates_when_absent():
     assert "| vllm | vllm-nvfp4 | chat-short | m | 1 | 1 | 120 |" in md
 
 
+def test_report_expands_glob_patterns(tmp_path: Path):
+    """PowerShell does not expand `results/*.json`; the CLI has to."""
+    from inferlab import report
+
+    for name in ("a.json", "b.json"):
+        (tmp_path / name).write_text(json.dumps(_bench_result_dict()), encoding="utf-8")
+
+    loaded = report.load_results([str(tmp_path / "*.json")])
+
+    assert len(loaded) == 2
+    assert all(item["schema"] == "inferlab.bench/1" for item in loaded)
+
+
 def test_report_row_carries_workload_and_concurrency():
     from inferlab import report
 

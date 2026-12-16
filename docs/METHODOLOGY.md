@@ -7,9 +7,10 @@ methodology is marketing with extra steps.
 
 | | |
 |---|---|
-| GPU | 1x NVIDIA RTX 5090, 32 GB GDDR7 |
-| Driver / CUDA | recorded per run -- see the JSON in `results/` |
-| OS | Windows 11 (native) with WSL2 noted where it applies |
+| Target GPU | 1x NVIDIA RTX 5090, 32 GB GDDR7 -- GPU access pending |
+| Reference run | CPU only (2 cores): `llamacpp-cpu-i3-7020u` in [RESULTS.md](RESULTS.md). It validates the harness end to end; it is not a GPU result. |
+| Driver / CUDA | not captured by the harness yet -- state engine and driver versions in the backend label |
+| OS | Windows 11 (native), with WSL2 noted where it applies |
 | Python | 3.11+ |
 
 **Why single-GPU consumer hardware.** Datacenter numbers do not answer the question a team with

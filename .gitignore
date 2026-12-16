@@ -223,8 +223,8 @@ __marimo__/
 .streamlit/secrets.toml
 
 # ---- inferlab ----
-# Benchmark output is regenerable; commit the config, not the numbers.
-results/*.json
+# Raw results are evidence: commit the JSON alongside the report it produced.
+# A benchmark run is not bit-for-bit regenerable, so "regenerate it later" is not provenance.
 __pycache__/
 *.py[cod]
 .venv/

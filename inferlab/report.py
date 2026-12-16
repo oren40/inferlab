@@ -6,6 +6,7 @@ marketing, so `inferlab report` is the only supported path into docs/RESULTS.md.
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import sys
 from collections.abc import Sequence
@@ -53,11 +54,31 @@ def render_synthetic_note(synthetic: Sequence[dict[str, Any]]) -> str:
     """A hard, loud separator between real measurements and pipeline validation."""
     if not synthetic:
         return ""
-    return "\n---\n\n## Pipeline verification (synthetic -- NOT a benchmark result)\n\n> **The rows below were produced against a mock OpenAI-compatible server in CI, on a CPU, with no model loaded. They exist to prove the harness, the quality scorer and this report generator actually run end to end. They are not measurements of any model, engine or GPU, and must not be quoted as such.**\n\nRun it yourself, no GPU required:\n\n```bash\ninferlab self-test\n```\n\nReal hardware results live in the table at the top of this file. When the top table is empty, nothing has been measured yet -- the section below is not a substitute for it.\n"
+    return "\n---\n\n## Pipeline verification (synthetic -- NOT a benchmark result)\n\n> **The rows below were produced against a mock OpenAI-compatible server in CI, on a CPU, with no model loaded. They exist to prove the harness, the quality scorer and this report generator actually run end to end. They are not measurements of any model, engine or GPU, and must not be quoted as such.**\n\nRun it yourself, no GPU required:\n\n```bash\ninferlab self-test\n```\n\nReal hardware results live in the table at the top of this file. When the top table is empty, this report contains no measured rows -- the section below is not a substitute for them.\n"
+
+def _expand_paths(paths: Sequence[str]) -> list[str]:
+    """Expand shell-style globs portably.
+
+    Calling `inferlab report results/*.json` from PowerShell passes the pattern through
+    unexpanded, unlike bash. Resolving it here keeps the documented command working on
+    every platform -- and, more importantly, stops a pattern with no matches from
+    silently rendering an empty table over a non-empty one.
+    """
+    expanded: list[str] = []
+    for p in paths:
+        if any(ch in p for ch in "*?["):
+            matches = sorted(glob.glob(p))
+            if not matches:
+                print(f"warning: {p} matched no files, skipping", file=sys.stderr)
+            expanded.extend(matches)
+        else:
+            expanded.append(p)
+    return expanded
+
 
 def load_results(paths: Sequence[str]) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
-    for p in paths:
+    for p in _expand_paths(paths):
         path = Path(p)
         if path.is_dir():
             out.extend(load_results([str(f) for f in sorted(path.glob("*.json"))]))
@@ -183,7 +204,7 @@ def render(results: Sequence[dict[str, Any]]) -> str:
         lines += [
             "| _no results yet_ | - | - | - | - | - | - | - | - | - | - | - |",
             "",
-            "Nothing has been benchmarked on real hardware yet. Start a backend (see",
+            "No measured benchmark result is included in this report. Start a backend (see",
             "`backends/README.md`), then:",
             "",
             "```bash",
@@ -193,8 +214,8 @@ def render(results: Sequence[dict[str, Any]]) -> str:
             "",
             "### The pipeline itself is verified",
             "",
-            "The table above is empty because no GPU benchmark has been published -- not",
-            "because the harness is untested. CI runs the whole pipeline (streaming parse,",
+            "The table above is empty because this report contains no measured results --",
+            "not because the harness is untested. CI runs the whole pipeline (streaming parse,",
             "token counting, perplexity, accuracy scoring, report generation) against a",
             "deterministic synthetic server, and asserts that no synthetic row can ever",
             "reach this table. Reproduce it locally, no GPU required:",
@@ -246,7 +267,7 @@ def render(results: Sequence[dict[str, Any]]) -> str:
         "- **Concurrency.** A single-request number describes a demo. Only the higher-concurrency",
         "  rows describe a server.",
         "- **Quality.** Speed rows here say nothing about whether the config is still correct.",
-        "  Cross-check every entry against the quality table below.",
+        "  Run `inferlab quality` on the same server and read it alongside the row.",
         "",
     ]
     return "\n".join(lines) + "\n"

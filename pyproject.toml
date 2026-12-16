@@ -38,14 +38,9 @@ classifiers = [
 dependencies = [
     "aiohttp>=3.9",
     "pyyaml>=6.0",
-    "rich>=13.0",
-    "numpy>=1.24",
 ]
 
 [project.optional-dependencies]
-bench = ["inferlab[all]"]
-quality = ["inferlab[all]"]
-all = ["inferlab"]
 dev = ["pytest>=7.4", "pytest-asyncio>=0.23", "ruff>=0.4", "mypy>=1.8"]
 
 [project.scripts]
