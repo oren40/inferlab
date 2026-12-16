@@ -204,6 +204,11 @@ def render(results: Sequence[dict[str, Any]]) -> str:
         lines += [
             "| _no results yet_ | - | - | - | - | - | - | - | - | - | - | - |",
             "",
+            "**No first-party GPU row exists yet.** The first run is pre-registered: a plain greedy",
+            "vLLM NVFP4 run on an RTX 5090, `chat-short`, concurrency 1, expected to land between",
+            "80 and 200 tok/s. The sourced reports behind that band -- and why the same model on the",
+            "same card spans 4.1x -- are in [COMMUNITY-REPORTS.md](COMMUNITY-REPORTS.md).",
+            "",
             "No measured benchmark result is included in this report. Start a backend (see",
             "`backends/README.md`), then:",
             "",

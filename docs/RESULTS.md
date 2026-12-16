@@ -6,7 +6,35 @@ column is measured and what it does and does not tell you.
 
 | Engine | Backend label | Workload | Model | Conc | n | TTFT p50 (ms) | TTFT p95 (ms) | Decode p50 (tok/s) | Decode p95 (tok/s) | E2E p50 (tok/s) | Peak VRAM (GB) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| llama.cpp | llamacpp-cpu-i3-7020u | chat-short | smollm2-135m | 1 | 3 | 44 | 47 | 29.8 | 29.8 | 29.6 | - |
+| _no results yet_ | - | - | - | - | - | - | - | - | - | - | - |
+
+**No first-party GPU row exists yet.** The first run is pre-registered: a plain greedy
+vLLM NVFP4 run on an RTX 5090, `chat-short`, concurrency 1, expected to land between
+80 and 200 tok/s. The sourced reports behind that band -- and why the same model on the
+same card spans 4.1x -- are in [COMMUNITY-REPORTS.md](COMMUNITY-REPORTS.md).
+
+No measured benchmark result is included in this report. Start a backend (see
+`backends/README.md`), then:
+
+```bash
+inferlab bench --backend <label> --engine vllm --json results/<label>.json
+inferlab report results/*.json --out docs/RESULTS.md
+```
+
+### The pipeline itself is verified
+
+The table above is empty because this report contains no measured results --
+not because the harness is untested. CI runs the whole pipeline (streaming parse,
+token counting, perplexity, accuracy scoring, report generation) against a
+deterministic synthetic server, and asserts that no synthetic row can ever
+reach this table. Reproduce it locally, no GPU required:
+
+```bash
+inferlab self-test
+```
+
+That produces numbers. It produces no evidence about any model, engine or GPU,
+and it is deliberately kept out of the table above.
 
 Third-party reports for the same model and GPU are collected in
 [COMMUNITY-REPORTS.md](COMMUNITY-REPORTS.md). They are cited, not measured here, and
@@ -16,7 +44,6 @@ never enter this table.
 
 | Backend | URL | Runs | Warmup | Harness commit |
 |---|---|---|---|---|
-| llamacpp-cpu-i3-7020u | http://127.0.0.1:8001 | 3 | 1 | d395422 |
 
 ## Notes on reading this table
 

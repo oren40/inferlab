@@ -8,7 +8,7 @@ methodology is marketing with extra steps.
 | | |
 |---|---|
 | Target GPU | 1x NVIDIA RTX 5090, 32 GB GDDR7 -- GPU access pending |
-| Reference run | CPU only (2 cores): `llamacpp-cpu-i3-7020u` in [RESULTS.md](RESULTS.md). It validates the harness end to end; it is not a GPU result. |
+| Reference run | CPU only (2 cores): `llamacpp-cpu-i3-7020u` in [VALIDATION.md](VALIDATION.md). It validates the harness end to end; it is not a GPU result and is kept out of the measured table. |
 | Driver / CUDA | not captured by the harness yet -- state engine and driver versions in the backend label |
 | OS | Windows 11 (native), with WSL2 noted where it applies |
 | Python | 3.11+ |
