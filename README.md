@@ -56,7 +56,7 @@ numbers is necessarily wrong. They are not the same measurement -- different eng
 quant, context and token accounting. The 357.9 is one reported run whose quant is not stated; the
 plain-run observation is 88.0.
 
-![Third-party RTX 5090 decode throughput for Inkling-2-Mini](docs/assets/community-5090-spread.svg)
+![Third-party RTX 5090 decode throughput for Inkling-2-Mini](https://raw.githubusercontent.com/oren40/inferlab/main/docs/assets/community-5090-spread.svg)
 
 | Third-party report | Engine / quant | Decode (tok/s) | What it is |
 |---|---|---|---|
