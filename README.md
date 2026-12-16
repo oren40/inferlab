@@ -22,7 +22,7 @@ reason.
   HTML reports with evidence hashes — see [`docs/QUALIFICATION.md`](docs/QUALIFICATION.md)
 
 > **The problem in one number:** published RTX 5090 decode throughput for the same 26B model spans
-> **88 to 358 tok/s (4.1x)** — same card, same month, different configs. A single benchmark number
+> **88 to 358 tok/s (4.1x)** — same card, different configs. A single benchmark number
 > is not a measurement. The [community baseline](docs/COMMUNITY-REPORTS.md) is what the first real
 > run has to explain.
 
@@ -51,8 +51,8 @@ table and provenance: [`docs/RESULTS.md`](docs/RESULTS.md).
 
 ### What the 5090 numbers already look like
 
-Same model, same card, same month: published decode throughput spans **88 to 358 tok/s (4.1x)**.
-None of those numbers is necessarily wrong. They are not the same measurement -- different engine,
+Same model, same card: published decode throughput spans **88 to 358 tok/s (4.1x)**. None of those
+numbers is necessarily wrong. They are not the same measurement -- different engine,
 quant, context and token accounting. The 357.9 is one reported run whose quant is not stated; the
 plain-run observation is 88.0.
 

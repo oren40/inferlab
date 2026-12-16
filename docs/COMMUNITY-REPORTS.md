@@ -5,8 +5,9 @@
 > token-accounting conventions differ, so this is a set of priors -- not a baseline this harness
 > measured, and not a leaderboard.
 
-Collected 2026-11-28. Model: Inkling-2-Mini 26B-A3.4B (26.4B total, 3.4B active). All rows in the
-first table are a single RTX 5090, 32 GB.
+Collected 2026-11-28; the four RTX 5090 figures re-checked against their sources 2026-12-16. Model:
+Inkling-2-Mini 26B-A3.4B (26.4B total, 3.4B active). All rows in the first table are a single
+RTX 5090, 32 GB.
 
 ## Why this page exists
 
@@ -33,8 +34,8 @@ not a target and not a result.*
 | [llm-bench.io](https://llm-bench.io/benchmarks/cmwsrlji800zq01lmvi1k9o8m) | llama.cpp basalt 0.5.6 | not stated | 262,144 | 1 | **357.9** | 7,167.4 | 84 ms | 24.1 GB | Quant and speculative-decoding state not reported; one run |
 | [Runpod, vendor-run](https://www.runpod.io/blog/inkling-2-mini-on-runpod) | vLLM, native weights | NVFP4 / MXFP8 | 120k | 15 | **169.3** | -- | -- | -- | Median of 15 requests (5 prompts x 3 runs), one at a time. Vendor, not community |
 
-**357.9 / 88.0 = 4.1x.** Same model, same GPU, same month. None of these numbers is necessarily
-wrong. They are not the same measurement.
+**357.9 / 88.0 = 4.1x.** Same model, same GPU. None of these numbers is necessarily wrong. They are
+not the same measurement.
 
 ## What the spread is made of
 
@@ -54,6 +55,20 @@ wrong. They are not the same measurement.
 - **Every row is a single run per configuration** (the Blender report ran each of four quants
   once) except the vendor's median-of-15. None reports p50/p95 over repeated identical runs, so
   none of them is a distribution.
+
+## What it costs per token
+
+The vendor also priced the same vLLM 32 GB template on two cards (Secure Cloud list rates,
+2026-11-24). Cost per million output tokens is the vendor's own arithmetic, reproduced here:
+
+| GPU | $/hour | Decode (tok/s) | $ per 1M output tokens |
+|---|---|---|---|
+| RTX PRO 4500 32 GB | 0.72 | 106.8 | 1.87 |
+| RTX 5090 32 GB | 1.39 | 169.3 | 2.28 |
+
+The 5090 costs 1.9x more per hour and returns 1.6x the throughput, so its tokens are 22% more
+expensive. It is the faster card; the 4500 is the cheaper token. "Which GPU" has no answer without
+"for which workload, at what utilization" -- which is the measurement this repo exists to run.
 
 ## The tail is part of the distribution
 
@@ -128,7 +143,7 @@ re-run until it looks better.
 
 ## Sources
 
-All accessed 2026-11-28.
+All links opened 2026-11-28; the four RTX 5090 figures re-checked 2026-12-16.
 
 - llamaperf, Inkling 2 Mini model page (122 reports): <https://llamaperf.com/model/inkling-2-mini>
 - llamaperf, RTX 5090 Blender-loop report: <https://llamaperf.com/report/6a2dc834-2521-423d-82a8-566a5b3f3fe6>
