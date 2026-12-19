@@ -12,7 +12,8 @@ goes in `results/`, the generated table in [RESULTS.md](RESULTS.md), and the wri
 [AmaFloat](https://github.com/AmaLS367/AmaFloat)
 **Request:** [inferlab#1](https://github.com/oren40/inferlab/issues/1) -- decode and prefill
 throughput, TTFT, VRAM and RAM consumption, perplexity, on an RTX 5090.
-**Status:** protocol written 2026-12-16; revisions pinned and verified 2026-12-18; no measured row yet.
+**Status:** protocol written 2026-12-16; revisions pinned 2026-12-18; re-pin to master-on-run-day
+confirmed 2026-12-19; no measured row yet.
 
 ### What is being tested
 
@@ -37,11 +38,15 @@ Host RAM and disk are recorded, because the 35B case is a host-memory benchmark 
 
 ### Pinned revisions
 
-Answered by the requester 2026-12-16, resolved against both hosts 2026-12-18:
+Answered by the requester 2026-12-16, resolved against both hosts 2026-12-18. On 2026-12-19 the
+requester cleared the re-pin: **pin the latest commit on master on run day**. CI on master was green
+(5/5 checks) at `d710fa3` when this was written. Master has moved twice since the original pin and
+every move touched engine code -- `fast.rs`, `vkfast.rs`, the kernels -- which is why the SHA belongs
+in the result row and not in this paragraph.
 
 | Component | Pinned | Check |
 |---|---|---|
-| AmaFloat | `22a1173` | resolves; master has since moved 18 commits to `66f3f15` |
+| AmaFloat | latest master on run day | `d710fa3` on 2026-12-19, CI 5/5. Original pin `22a1173` was 18 commits behind. |
 | Qwen3-8B-AmaFloat | `987c61b` | resolves; current HEAD of the repo |
 | Qwen3.5-9B-AmaFloat | `b35256f` | resolves; current HEAD of the repo |
 | Qwen4-35B-A3B-AmaFloat | `1c64395` | resolves; current HEAD of the repo |
@@ -50,11 +55,9 @@ Build: no sm_120-specific flags. `build.rs` picks the highest arch `nvcc --list-
 pin it with `AMAF_PTX_ARCH=120`. sm_120 needs CUDA 12.8 or newer: that is the minimum recorded in
 the hardware line and the version that goes in the backend label.
 
-**Open decision: re-pin.** Between `22a1173` and master, 18 commits touch the code that produces
-these numbers -- `kernels/hgemv.cu`, `kernels/mega.cu`, `fast.rs`, `fast_q4.rs`, HZ2 stream loads,
-and speculative decoding (`spec.rs`, `--mtp`). A run on the older commit would publish a figure that
-no longer describes AmaFloat, which is the opposite of the point. The proposal is to pin `66f3f15`
-or whatever commit is current on run day, and to say so in the row.
+Every row states the SHA that was actually built, the CUDA and driver versions, and
+`AMAF_PTX_ARCH=120`. If master moves between build and run, the row keeps the built SHA, not the
+newest one -- otherwise the number stops being reproducible.
 
 Speculative decoding stays off in Phase 1: the comparison is plain greedy decode, and a speculator
 would make the `.amaf` variants look better than the weights do. A second, separately labelled pass
@@ -102,9 +105,8 @@ result and will be published as such. No best-of-N, no dropping the run that loo
 
 ### Open questions for the requester
 
-- Re-pin: run `66f3f15` (current master) instead of `22a1173`? The delta touches the kernels that
-  produce the numbers.
-- Which corpus for `amafloat-run` PPL, so the number is comparable to the published table.
+- Which corpus for `amafloat-run` PPL, so the number is comparable to the published table. Default
+  unless the requester objects: WikiText-2 test, 1024 tokens, via `scripts/benchmark.py --ppl`.
 - Should the `--mtp` speculative pass be run as a second, separately labelled row?
 
 ### Status log
@@ -114,3 +116,6 @@ result and will be published as such. No best-of-N, no dropping the run that loo
   with CUDA 12.8+ recorded; prompt logprobs confirmed unsupported, `echo` follow-up accepted.
   Found that the pinned commit is 18 commits behind master, including GEMV and speculator work, and
   asked whether to re-pin.
+- 2026-12-19: re-pin resolved -- pin latest master on run day. Master is `d710fa3`, CI 5/5 green.
+  `echo` is not in `amafloat-serve` at that commit, so the independent PPL row still waits on the
+  change the requester offered.
