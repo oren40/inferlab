@@ -13,7 +13,7 @@ goes in `results/`, the generated table in [RESULTS.md](RESULTS.md), and the wri
 **Request:** [inferlab#1](https://github.com/oren40/inferlab/issues/1) -- decode and prefill
 throughput, TTFT, VRAM and RAM consumption, perplexity, on an RTX 5090.
 **Status:** protocol written 2026-12-16; revisions pinned 2026-12-18; re-pin to master-on-run-day
-confirmed 2026-12-19; no measured row yet.
+confirmed 2026-12-19; PPL corpus pinned and prompt logprobs landed 2026-12-20; no measured row yet.
 
 ### What is being tested
 
@@ -39,25 +39,27 @@ Host RAM and disk are recorded, because the 35B case is a host-memory benchmark 
 ### Pinned revisions
 
 Answered by the requester 2026-12-16, resolved against both hosts 2026-12-18. On 2026-12-19 the
-requester cleared the re-pin: **pin the latest commit on master on run day**. CI on master was green
-(5/5 checks) at `d710fa3` when this was written. Master has moved twice since the original pin and
-every move touched engine code -- `fast.rs`, `vkfast.rs`, the kernels -- which is why the SHA belongs
-in the result row and not in this paragraph.
+requester cleared the re-pin: **pin the latest commit on master on run day**, and on 2026-12-20
+supplied updated model heads. The rule that makes a moving repository harmless: the row states the
+SHA that was built, the CUDA and driver versions and `AMAF_PTX_ARCH=120` -- if master moves between
+build and run, the row keeps the built SHA, not the newest one.
 
-| Component | Pinned | Check |
+| Component | Pinned | Verified 2026-12-20 |
 |---|---|---|
-| AmaFloat | latest master on run day | `d710fa3` on 2026-12-19, CI 5/5. Original pin `22a1173` was 18 commits behind. |
-| Qwen3-8B-AmaFloat | `987c61b` | resolves; current HEAD of the repo |
-| Qwen3.5-9B-AmaFloat | `b35256f` | resolves; current HEAD of the repo |
-| Qwen4-35B-A3B-AmaFloat | `1c64395` | resolves; current HEAD of the repo |
+| AmaFloat | latest master on run day | master `f047fce`, CI green (7/7 checks); already 22 commits past `d710fa3` |
+| Qwen3-8B-AmaFloat | `deadc80` (was `987c61b`) | HEAD of the repo; only `README.md` changed, every `.amaf` LFS hash identical |
+| Qwen3.5-9B-AmaFloat | `8a62d8a` (was `b35256f`) | HEAD of the repo; only `README.md` changed, every `.amaf` LFS hash identical |
+| Qwen4-35B-A3B-AmaFloat | `26d9794` (was `1c64395`) | HEAD of the repo; only `README.md` changed, every `.amaf` LFS hash identical |
+
+Master moved while this was being written: from `d710fa3` to `108ee29` (echo in the server,
+chat-template fix, docs -- no decode or prefill changes, as the requester said), then 15 more commits to
+`f047fce`, which touch `kernels/fattn.cu`, `kernels/mega.cu`, `fast.rs`, `vkfast.rs`, `llama.rs`,
+add new model families and do not leave the kernels unchanged. Not a problem for the pin-on-run-day
+rule -- it is why the rule exists.
 
 Build: no sm_120-specific flags. `build.rs` picks the highest arch `nvcc --list-gpu-arch` reports;
 pin it with `AMAF_PTX_ARCH=120`. sm_120 needs CUDA 12.8 or newer: that is the minimum recorded in
 the hardware line and the version that goes in the backend label.
-
-Every row states the SHA that was actually built, the CUDA and driver versions, and
-`AMAF_PTX_ARCH=120`. If master moves between build and run, the row keeps the built SHA, not the
-newest one -- otherwise the number stops being reproducible.
 
 Speculative decoding stays off in Phase 1: the comparison is plain greedy decode, and a speculator
 would make the `.amaf` variants look better than the weights do. A second, separately labelled pass
@@ -86,16 +88,30 @@ memory-offload test, not a like-for-like 32 GB comparison, and will be labelled 
 
 ### Perplexity
 
-inferlab's quality path scores prompt tokens with `echo=true, max_tokens=0`. Answered 2026-12-18:
-`amafloat-serve` returns `logprobs: k` for generated tokens only and ignores `echo`, so the first
-pass cannot compute an independent PPL. Phase 1 therefore reports PPL from the requester's
-`amafloat-run` on a fixed corpus, labelled as the implementation's own check -- a self-report, not
-a measurement by this harness.
+`amafloat-serve` now returns prompt logprobs: `echo=true`, `logprobs=k`, `max_tokens=0` on
+`/v1/completions` returns the prompt's token logprobs (the first is null) and generates nothing.
+Landed in `22f66d5`, 2026-12-19 -- so the independent PPL row no longer waits on the requester.
+The server scores the prompt one token at a time from an empty cache, the way `amafloat-run --ppl`
+does.
 
-The requester offered to add `echo=true` + `max_tokens=0` to `amafloat-serve`. Accepted, and it is
-the better path: when that commit lands, inferlab computes PPL through its own scorer and publishes
-it as a second row, pinned to the commit that adds it. Two PPL rows from two different scorers is
-more informative than one, not less, as long as each says which scorer produced it.
+**Corpus, pinned:** `wikitext-2-raw/wiki.test.raw` from `wikitext-2-raw-v1`, 1,290,590 bytes,
+SHA-256 `173c87a53759e0201f33e0ccf978e510c2042d7f2cb78229d9a50d79b9e7dd08`
+(`wikitext-2-raw-v1.zip` from `ggml-org/ci` on Hugging Face). Downloaded and hashed on 2026-12-20;
+this is the file llama.cpp scores. The first 1024 tokens are scored: 1023 predictions.
+`scripts/benchmark.py --ppl wikitext2 --ppl-tokens 1024` fetches it and checks the same hash.
+
+Each model gets two PPL numbers from that file, labelled by scorer:
+
+1. inferlab's own scorer against the live server -- independent.
+2. `amafloat-run --ppl` (through `scripts/benchmark.py`) -- the implementation's own check.
+
+Equivalence gate: the two scorers must agree on the same file. The requester checked this on
+Qwen3-0.6B `--hz` (12.5496 both ways, 2026-12-20); it gets repeated on every Phase 1 model.
+
+Pre-registered: because the weights are bit-identical to BF16, BF16 and `--hz` must give the same
+PPL. A difference is a defect, not precision noise. The requester's reference numbers (their
+machines, not a 5090): Qwen3-8B `--hz` 6.9200 and Qwen3.5-9B `--hz` 5.5244 on a T4,
+Qwen4-35B-A3B 3.9453 on an L40S. A 5090 number far from those is an investigation, not a result.
 
 ### Pre-registered expectation
 
@@ -105,9 +121,8 @@ result and will be published as such. No best-of-N, no dropping the run that loo
 
 ### Open questions for the requester
 
-- Which corpus for `amafloat-run` PPL, so the number is comparable to the published table. Default
-  unless the requester objects: WikiText-2 test, 1024 tokens, via `scripts/benchmark.py --ppl`.
-- Should the `--mtp` speculative pass be run as a second, separately labelled row?
+All answered before the run: revisions, build flags, corpus, PPL path, and the `--mtp` separate-row
+plan (agreed 2026-12-20). What remains are measurements, not decisions.
 
 ### Status log
 
@@ -119,3 +134,9 @@ result and will be published as such. No best-of-N, no dropping the run that loo
 - 2026-12-19: re-pin resolved -- pin latest master on run day. Master is `d710fa3`, CI 5/5 green.
   `echo` is not in `amafloat-serve` at that commit, so the independent PPL row still waits on the
   change the requester offered.
+- 2026-12-20: requester pinned the corpus to the canonical `wiki.test.raw` (the earlier "WikiText-2
+  test" file had the right bytes in a different article order, so its first 1024 tokens were not
+  comparable); local download reproduces size 1,290,590 and SHA-256 `173c87a5...dd08`. `echo`
+  landed at `22f66d5`, so inferlab's scorer can now produce an independent PPL. New model heads are
+  README-only -- every `.amaf` LFS hash verified identical. Master is `f047fce`, 22 commits past
+  `d710fa3`, and touches kernels again; CI green 7/7. All protocol questions are now closed.
