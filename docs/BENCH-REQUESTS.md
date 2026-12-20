@@ -13,7 +13,8 @@ goes in `results/`, the generated table in [RESULTS.md](RESULTS.md), and the wri
 **Request:** [inferlab#1](https://github.com/oren40/inferlab/issues/1) -- decode and prefill
 throughput, TTFT, VRAM and RAM consumption, perplexity, on an RTX 5090.
 **Status:** protocol written 2026-12-16; revisions pinned 2026-12-18; re-pin to master-on-run-day
-confirmed 2026-12-19; PPL corpus pinned and prompt logprobs landed 2026-12-20; no measured row yet.
+confirmed 2026-12-19; PPL corpus pinned and prompt logprobs landed 2026-12-20; master at `6d7d7d7`
+(adds opt-in `--dflash`, no effect on plain greedy decode); no measured row yet.
 
 ### What is being tested
 
@@ -46,7 +47,7 @@ build and run, the row keeps the built SHA, not the newest one.
 
 | Component | Pinned | Verified 2026-12-20 |
 |---|---|---|
-| AmaFloat | latest master on run day | master `f047fce`, CI green (7/7 checks); already 22 commits past `d710fa3` |
+| AmaFloat | latest master on run day | master `6d7d7d7` (2026-12-20), CI green; 13 commits past `f047fce`, adds opt-in `--dflash` only |
 | Qwen3-8B-AmaFloat | `deadc80` (was `987c61b`) | HEAD of the repo; only `README.md` changed, every `.amaf` LFS hash identical |
 | Qwen3.5-9B-AmaFloat | `8a62d8a` (was `b35256f`) | HEAD of the repo; only `README.md` changed, every `.amaf` LFS hash identical |
 | Qwen4-35B-A3B-AmaFloat | `26d9794` (was `1c64395`) | HEAD of the repo; only `README.md` changed, every `.amaf` LFS hash identical |
@@ -57,6 +58,14 @@ chat-template fix, docs -- no decode or prefill changes, as the requester said),
 add new model families and do not leave the kernels unchanged. Not a problem for the pin-on-run-day
 rule -- it is why the rule exists.
 
+Later on 2026-12-20 master moved again to `6d7d7d7` (13 commits past `f047fce`), adding DFlash
+(`--dflash`), an opt-in draft-model speculative decoder: new `dflash.cu` / `dflash.rs`, layer
+captures in `fast.rs`, verify-kernel changes in `mega.cu` and `spec.rs`, plus tests and docs. Per
+the requester the new code runs only when `--dflash` is passed, so plain greedy decode does not
+enter it, and the drafter exists only for Nanbeige today -- not for the Qwen models in this request.
+CI is green on `6d7d7d7` (ci and docs workflows, 6/6 check runs). No effect on Phase 1; the
+pin-on-run-day rule still records the built SHA in the row.
+
 Build: no sm_120-specific flags. `build.rs` picks the highest arch `nvcc --list-gpu-arch` reports;
 pin it with `AMAF_PTX_ARCH=120`. sm_120 needs CUDA 12.8 or newer: that is the minimum recorded in
 the hardware line and the version that goes in the backend label.
@@ -64,7 +73,9 @@ the hardware line and the version that goes in the backend label.
 Speculative decoding stays off in Phase 1: the comparison is plain greedy decode, and a speculator
 would make the `.amaf` variants look better than the weights do. A second, separately labelled pass
 with `--mtp` is worth running later, because it is the feature the requester just built -- but it
-is not the baseline and will never be merged into it.
+is not the baseline and will never be merged into it. DFlash (`--dflash`) falls in the same
+category: opt-in, no drafter for these Qwen models at `6d7d7d7`, and any future pass with it would
+be a separate labelled row too.
 
 ### Phase 1 -- the models that fit
 
@@ -139,4 +150,6 @@ plan (agreed 2026-12-20). What remains are measurements, not decisions.
   comparable); local download reproduces size 1,290,590 and SHA-256 `173c87a5...dd08`. `echo`
   landed at `22f66d5`, so inferlab's scorer can now produce an independent PPL. New model heads are
   README-only -- every `.amaf` LFS hash verified identical. Master is `f047fce`, 22 commits past
-  `d710fa3`, and touches kernels again; CI green 7/7. All protocol questions are now closed.
+  `d710fa3`, and touches kernels again; CI green 7/7. All protocol questions are now closed. Later
+  that day master moved to `6d7d7d7` (+13 commits): opt-in `--dflash` (Nanbeige drafter only), plain
+  greedy decode path unchanged, CI green. Protocol stands.
