@@ -20,6 +20,9 @@ reason.
 - Output: machine-readable JSON + human-readable tables in [`docs/RESULTS.md`](docs/RESULTS.md)
 - Deployment qualification: baseline/candidate comparison, Pass/Fail policy gates, and standalone
   HTML reports with evidence hashes — see [`docs/QUALIFICATION.md`](docs/QUALIFICATION.md)
+- Pull-request gate: `inferlab ci` + a GitHub Action — one-line verdict, sticky PR comment, exit
+  code, and an append-only run registry — see [`docs/CI.md`](docs/CI.md)
+- Design-partner / investor one-pager: [`docs/ONE-PAGER.md`](docs/ONE-PAGER.md)
 
 > **The problem in one number:** published RTX 5090 decode throughput for the same 26B model spans
 > **88 to 358 tok/s (4.1x)** — same card, different configs. A single benchmark number
@@ -31,9 +34,9 @@ reason.
 ## Results
 
 > **Status:** the measured table begins with the first 5090 run, and nothing is published until that
-> run is measured. The harness itself is already proven end to end against a live server -- a 2-core
-> CPU with no NVIDIA card -- and that run is kept out of the measured table on purpose and documented
-> in [docs/VALIDATION.md](docs/VALIDATION.md). No 5090 row is written from estimates.
+> run is measured. The harness itself is already proven end to end against a live server in the CPU
+> reference run documented in [docs/VALIDATION.md](docs/VALIDATION.md), kept out of the measured
+> table on purpose. No 5090 row is written from estimates.
 
 `inferlab report` generates the measured table in [docs/RESULTS.md](docs/RESULTS.md) from
 `results/*.json`. It will contain the first 5090 row the moment a run lands; there are no
@@ -67,7 +70,8 @@ the caveats are in [docs/COMMUNITY-REPORTS.md](docs/COMMUNITY-REPORTS.md). The f
 run is pre-registered to land in **80-200 tok/s**, or the config is wrong -- not the model.
 
 Engine and model developers can request an independent run. The first request, AmaFloat, has a
-pre-registered protocol and no hardware yet: [docs/BENCH-REQUESTS.md](docs/BENCH-REQUESTS.md).
+pre-registered protocol on the reference card; the engine revision is pinned to master on run day:
+[docs/BENCH-REQUESTS.md](docs/BENCH-REQUESTS.md).
 
 ---
 
@@ -215,6 +219,26 @@ The gate exits 1 when a check fails, including when required evidence is missing
 is standalone and can be saved as PDF from a browser. See
 [`docs/QUALIFICATION.md`](docs/QUALIFICATION.md) for all policy rules and exit codes.
 
+**6. Gate the pull request and accumulate the evidence:**
+
+```bash
+inferlab ci \
+  --baseline results/vllm-bf16-baseline.json \
+  --candidate results/vllm-fp8.json \
+  --baseline-quality results/quality-vllm-bf16-baseline.json \
+  --candidate-quality results/quality-vllm-fp8.json \
+  --policy configs/qualification.yaml \
+  --comment-out artifacts/comment.md \
+  --registry artifacts/registry.jsonl \
+  --gpu-hourly-usd 1.39
+```
+
+This prints the one-line signature (`PPL … · accuracy … · decode … · $/1M out … · peak VRAM …`),
+writes a sticky Markdown comment, exits 1 on a failed policy, and appends one JSON line per real
+run to the registry. The composite GitHub Action in [`action/`](action/action.yml) wraps the same
+command, updates one PR comment in place, and fails the job on a failed gate. Full setup, comment
+format, registry schema, and an example workflow: [`docs/CI.md`](docs/CI.md).
+
 Everything is driven by CLI flags or [`configs/default.yaml`](configs/default.yaml) --
 no notebook state, no manual transcription, no results that cannot be reproduced from the repo.
 
@@ -232,7 +256,10 @@ pressure either work or fall apart.
 - [x] Task-accuracy guardrail
 - [x] Report generator (`docs/RESULTS.md`)
 - [x] Baseline/candidate comparison and deployment qualification gate with printable HTML reports
+- [x] `inferlab ci`: sticky PR comment, one-line evidence signature, exit code, append-only registry
 - [x] `inferlab self-test` -- full pipeline validation against a synthetic server, no GPU needed
+- [ ] First measured RTX 5090 rows (pre-registered in `docs/BENCH-REQUESTS.md`)
+- [ ] Verified Recipes from the registry (cheapest config above a quality floor per workload)
 - [ ] Speculative decoding / MTP comparison
 - [ ] Multi-GPU (TP=2) scaling records
 - [ ] Long-context (128K) KV-cache pressure curve

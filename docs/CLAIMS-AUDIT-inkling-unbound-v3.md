@@ -1,7 +1,7 @@
 # Claims audit: Inkling-2-Mini-Unbound v3
 
-> **Status:** audit of a *published* eval. No GPU run by this project yet - the reproduction
-> protocol at the end is pre-registered, not results. Audit date: 2026-11-28.
+> **Status:** audit of a *published* eval. The reproduction protocol at the end is pre-registered,
+> not results; the run is pinned to the harness commit and time it is executed. Audit date: 2026-11-28.
 
 A benchmark claim is an input, not evidence. This audit takes the numbers in the release, states
 what they support, and freezes the protocol we will run to reproduce them. It is the same standard
@@ -107,7 +107,8 @@ coding".
 
 ## Reproduction protocol (pre-registered)
 
-To be run when GPU access is available. This section is the commitment; results will replace it.
+To be run under the pre-registered protocol. This section is the commitment; results will replace
+it.
 
 | | |
 |---|---|

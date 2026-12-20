@@ -126,15 +126,17 @@ Every invocation checks these independently of the configured policy:
 2. Baseline and candidate have identical, non-empty workload/concurrency coverage.
 3. `temperature` and `max_tokens_override` are present and match. An explicit null override is
    valid; two missing fields are not considered a match.
-4. Each workload spec contains a SHA-256 of its actual prompt and effective generation cap. Matching
+4. Baseline and candidate serve the same model (`config.model`). Engine, quantization, and
+   hardware changes are in scope; a model swap cannot pass as an optimization.
+5. Each workload spec contains a SHA-256 of its actual prompt and effective generation cap. Matching
    workload names with different prompts or token caps fail. Benchmarks written before
    `workload_specs` was introduced must be regenerated before they can pass the gate.
-5. Exactly one token-counting source is present within each row, and it matches across baseline and
+6. Exactly one token-counting source is present within each row, and it matches across baseline and
    candidate. Mixed or missing counting methods fail.
-6. A supplied quality file has non-empty backend/model identifiers matching its corresponding
+7. A supplied quality file has non-empty backend/model identifiers matching its corresponding
    benchmark. Quality values, counts, and evaluation provenance are checked for internal
    consistency; impossible values such as accuracy above 1 are rejected as malformed input.
-7. Synthetic results are rejected unless `--allow-synthetic` is explicitly supplied for pipeline
+8. Synthetic results are rejected unless `--allow-synthetic` is explicitly supplied for pipeline
    testing. Such reports remain prominently labeled synthetic and are not hardware evidence.
 
 CLI-generated decision JSON includes each input path and its SHA-256 hash, including the policy.
@@ -146,6 +148,11 @@ just backend names.
 Run `bench` and `quality` on a controlled self-hosted GPU runner, then invoke `gate` as the final
 step before deployment. Keep the candidate and baseline on equivalent thermal and background-load
 conditions, and use enough measured runs for the regression budget to be meaningful.
+
+For pull requests, use `inferlab ci` or the composite GitHub Action in [`action/`](../action/action.yml):
+it runs the same fail-closed gate, writes a sticky Markdown comment, exits 1 on failure, and can
+append one line per real run to a registry. See [`docs/CI.md`](CI.md) for inputs, comment format,
+registry schema, and [`examples/inferlab-ci.yml`](../examples/inferlab-ci.yml) for a full workflow.
 
 Do not put the gate JSON in `results/` when running `inferlab report results/*.json`: the results
 report intentionally accepts only benchmark and quality schemas. A separate `artifacts/` directory

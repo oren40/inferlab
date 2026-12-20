@@ -1,0 +1,166 @@
+name: inferlab ci
+description: >-
+  Gate an inference change on measured speed, quality, VRAM and cost, and post or
+  update one sticky PR comment. Fails closed: missing required evidence fails the gate.
+
+branding:
+  icon: activity
+  color: purple
+
+inputs:
+  baseline:
+    description: Path to the baseline inferlab.bench/1 JSON artifact.
+    required: true
+  candidate:
+    description: Path to the candidate inferlab.bench/1 JSON artifact.
+    required: true
+  policy:
+    description: Path to the qualification policy YAML.
+    required: true
+  baseline-quality:
+    description: Optional path to the baseline inferlab.quality/1 JSON artifact.
+    required: false
+    default: ""
+  candidate-quality:
+    description: Optional path to the candidate inferlab.quality/1 JSON artifact.
+    required: false
+    default: ""
+  headline:
+    description: Optional WORKLOAD@CONCURRENCY row used for the one-line summary.
+    required: false
+    default: ""
+  gpu-hourly-usd:
+    description: Optional candidate GPU price in USD/hour; enables $/1M output tokens.
+    required: false
+    default: ""
+  baseline-hourly-usd:
+    description: Optional baseline GPU price in USD/hour (defaults to gpu-hourly-usd).
+    required: false
+    default: ""
+  registry-path:
+    description: Optional JSONL path; one row is appended per real PASS/FAIL run.
+    required: false
+    default: ""
+  comment:
+    description: Post or update the sticky PR comment (requires pull-requests write).
+    required: false
+    default: "true"
+  allow-synthetic:
+    description: Allow synthetic pipeline-test inputs; never enables registry writes.
+    required: false
+    default: "false"
+  github-token:
+    description: Token used by the gh CLI to read and write PR comments.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  status:
+    description: PASS, FAIL, or ERROR.
+    value: ${{ steps.ci.outputs.status }}
+  exit-code:
+    description: "0 pass, 1 policy failure, 2 invalid input."
+    value: ${{ steps.ci.outputs.exit_code }}
+  comment-path:
+    description: Path to the rendered Markdown comment on the runner.
+    value: ${{ steps.ci.outputs.comment_path }}
+  decision-path:
+    description: Path to the decision JSON on the runner.
+    value: ${{ steps.ci.outputs.decision_path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install inferlab
+      shell: bash
+      run: python -m pip install --quiet --disable-pip-version-check "$GITHUB_ACTION_PATH/.."
+
+    - name: Evaluate inference change
+      id: ci
+      shell: bash
+      env:
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_CANDIDATE: ${{ inputs.candidate }}
+        INPUT_BASELINE_QUALITY: ${{ inputs.baseline-quality }}
+        INPUT_CANDIDATE_QUALITY: ${{ inputs.candidate-quality }}
+        INPUT_POLICY: ${{ inputs.policy }}
+        INPUT_HEADLINE: ${{ inputs.headline }}
+        INPUT_GPU_HOURLY_USD: ${{ inputs.gpu-hourly-usd }}
+        INPUT_BASELINE_HOURLY_USD: ${{ inputs.baseline-hourly-usd }}
+        INPUT_REGISTRY_PATH: ${{ inputs.registry-path }}
+        INPUT_ALLOW_SYNTHETIC: ${{ inputs.allow-synthetic }}
+      run: |
+        set +e
+        comment_path="$RUNNER_TEMP/inferlab-comment.md"
+        decision_path="$RUNNER_TEMP/inferlab-decision.json"
+        args=(ci --baseline "$INPUT_BASELINE" --candidate "$INPUT_CANDIDATE"
+              --policy "$INPUT_POLICY" --json "$decision_path" --comment-out "$comment_path")
+        if [ -n "$INPUT_BASELINE_QUALITY" ]; then
+          args+=(--baseline-quality "$INPUT_BASELINE_QUALITY")
+        fi
+        if [ -n "$INPUT_CANDIDATE_QUALITY" ]; then
+          args+=(--candidate-quality "$INPUT_CANDIDATE_QUALITY")
+        fi
+        if [ -n "$INPUT_HEADLINE" ]; then
+          args+=(--headline "$INPUT_HEADLINE")
+        fi
+        if [ -n "$INPUT_GPU_HOURLY_USD" ]; then
+          args+=(--gpu-hourly-usd "$INPUT_GPU_HOURLY_USD")
+        fi
+        if [ -n "$INPUT_BASELINE_HOURLY_USD" ]; then
+          args+=(--baseline-hourly-usd "$INPUT_BASELINE_HOURLY_USD")
+        fi
+        if [ -n "$INPUT_REGISTRY_PATH" ]; then
+          args+=(--registry "$INPUT_REGISTRY_PATH")
+        fi
+        if [ "$INPUT_ALLOW_SYNTHETIC" = "true" ]; then
+          args+=(--allow-synthetic)
+        fi
+
+        inferlab "${args[@]}"
+        code=$?
+        if [ "$code" -eq 0 ]; then
+          status=PASS
+        elif [ "$code" -eq 1 ]; then
+          status=FAIL
+        else
+          status=ERROR
+        fi
+        {
+          echo "exit_code=$code"
+          echo "status=$status"
+          echo "comment_path=$comment_path"
+          echo "decision_path=$decision_path"
+        } >> "$GITHUB_OUTPUT"
+        exit 0
+
+    - name: Post or update sticky PR comment
+      if: inputs.comment == 'true' && steps.ci.outputs.exit_code != '2'
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        EVENT_NAME: ${{ github.event_name }}
+        COMMENT_PATH: ${{ steps.ci.outputs.comment_path }}
+      run: |
+        body="$COMMENT_PATH"
+        if [ ! -s "$body" ]; then
+          echo "inferlab: no comment body was rendered; skipping"
+          exit 0
+        fi
+        if [ "$EVENT_NAME" = "pull_request" ] || [ "$EVENT_NAME" = "pull_request_target" ]; then
+          bash "$GITHUB_ACTION_PATH/post_comment.sh" "$body"
+        else
+          echo "inferlab: event is $EVENT_NAME, not a pull request; comment not posted"
+          cat "$body"
+        fi
+
+    - name: Fail the job on a failed gate or invalid input
+      if: steps.ci.outputs.exit_code != '0'
+      shell: bash
+      env:
+        EXIT_CODE: ${{ steps.ci.outputs.exit_code }}
+        STATUS: ${{ steps.ci.outputs.status }}
+      run: |
+        echo "inferlab: exit code $EXIT_CODE ($STATUS)"
+        exit "$EXIT_CODE"

@@ -1,0 +1,108 @@
+# Example: run inferlab on every pull request that changes serving config or quant.
+# Copy to .github/workflows/inferlab-ci.yml in your repository and replace the
+# "Start candidate inference server" step with your launch command (see backends/README.md).
+#
+# What must be true for the number to mean anything:
+#   - baseline and candidate artifacts come from the same GPU, workload, token cap,
+#     temperature and policy;
+#   - both are real runs (synthetic inputs are refused unless allow-synthetic is on);
+#   - the GPU runner is otherwise idle, or the policy regression budget covers its noise.
+name: inferlab CI
+
+on:
+  pull_request:
+    paths:
+      - ".inferlab/**"
+      - "serving/**"
+      - "docker/**"
+      - "pyproject.toml"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  qualify:
+    # Replace with your self-hosted GPU runner labels. The action itself is CPU-only.
+    runs-on: [self-hosted, linux, gpu, rtx-5090]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install inferlab
+        run: python -m pip install "git+https://github.com/oren40/inferlab@main"
+
+      # Baseline artifacts live under .inferlab/ in this example. Generate them once
+      # on the same runner class from the config currently serving production:
+      #   inferlab bench ... --json .inferlab/baseline-bench.json
+      #   inferlab quality ... --json .inferlab/baseline-quality.json
+      # The candidate's --backend label must match its quality artifact's --backend.
+      - name: Start candidate inference server
+        run: |
+          # REPLACE: your engine launch command for this PR's config.
+          <your inference engine launch command> > /tmp/inferlab-server.log 2>&1 &
+          echo $! > /tmp/inferlab-server.pid
+          for _ in $(seq 1 120); do
+            if curl -fsS http://localhost:8000/v1/models >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "server did not become ready"
+          tail -n 50 /tmp/inferlab-server.log
+          exit 1
+
+      - name: Measure candidate (speed, VRAM, quality)
+        run: |
+          BACKEND="pr-${{ github.event.pull_request.number }}-vllm-nvfp4"
+          inferlab bench \
+            --url http://localhost:8000 \
+            --engine vllm \
+            --backend "$BACKEND" \
+            --workload mixed \
+            --concurrency 1 8 32 \
+            --runs 5 --warmup 2 \
+            --vram \
+            --json .inferlab/candidate-bench.json
+          inferlab quality \
+            --url http://localhost:8000 \
+            --backend "$BACKEND" \
+            --tasks data/quality/tasks.json \
+            --perplexity-corpus data/perplexity/sample.txt \
+            --json .inferlab/candidate-quality.json
+
+      - name: Stop candidate inference server
+        if: always()
+        run: |
+          if [ -f /tmp/inferlab-server.pid ]; then
+            kill "$(cat /tmp/inferlab-server.pid)" 2>/dev/null || true
+          fi
+
+      - name: inferlab CI gate + sticky PR comment
+        uses: oren40/inferlab/action@main
+        with:
+          baseline: .inferlab/baseline-bench.json
+          candidate: .inferlab/candidate-bench.json
+          baseline-quality: .inferlab/baseline-quality.json
+          candidate-quality: .inferlab/candidate-quality.json
+          policy: .inferlab/policy.yaml
+          # Optional: only used to compute $/1M output tokens. Not a measured value.
+          gpu-hourly-usd: "1.39"
+          # Optional: append a row per PASS/FAIL run. Persist this file if you want a
+          # registry across runs (commit to a private repo, cache, or upload artifact).
+          registry-path: .inferlab/registry.jsonl
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload raw candidate evidence and registry
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inferlab-evidence-${{ github.event.pull_request.number }}-${{ github.run_id }}
+          path: |
+            .inferlab/candidate-bench.json
+            .inferlab/candidate-quality.json
+            .inferlab/registry.jsonl
+          if-no-files-found: ignore

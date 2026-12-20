@@ -284,6 +284,19 @@ def test_zero_baseline_does_not_hide_relative_check():
     assert check["actual"] is None
 
 
+def test_model_swap_cannot_pass_as_an_optimization():
+    candidate = _bench("candidate")
+    candidate["config"]["model"] = "other-model"
+    result = gate.compare_results(
+        _bench("baseline"),
+        candidate,
+        policy={"schema": gate.POLICY_SCHEMA, "performance": {"max_failed_requests": 0}},
+    )
+    check = next(c for c in result["checks"] if c["id"] == "evidence.model")
+    assert check["passed"] is False
+    assert result["status"] == "FAIL"
+
+
 def test_synthetic_results_require_explicit_opt_in_and_stay_labeled():
     with pytest.raises(gate.GateInputError, match="synthetic"):
         gate.compare_results(

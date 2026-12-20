@@ -37,6 +37,32 @@ jobs:
           grep -q "NOT a benchmark result" /tmp/SELF-TEST.md
           echo "synthetic rows are separated from measured rows"
 
+      - name: inferlab ci smoke test on the synthetic artifacts (no GPU)
+        run: |
+          cat > /tmp/inferlab-ci-policy.yaml <<'YAML'
+          schema: inferlab.policy/1
+          performance:
+            max_failed_requests: 0
+            max_truncated_requests: 0
+          quality:
+            max_accuracy_drop: 0.0
+            max_mean_nll_delta: 0.0
+          YAML
+          inferlab ci \
+            --baseline results-synthetic/synthetic-bench.json \
+            --candidate results-synthetic/synthetic-bench.json \
+            --baseline-quality results-synthetic/synthetic-quality.json \
+            --candidate-quality results-synthetic/synthetic-quality.json \
+            --policy /tmp/inferlab-ci-policy.yaml \
+            --comment-out /tmp/inferlab-comment.md \
+            --json /tmp/inferlab-decision.json \
+            --gpu-hourly-usd 1.39 \
+            --allow-synthetic
+          grep -qF '<!-- inferlab-ci:sticky -->' /tmp/inferlab-comment.md
+          grep -qF 'Synthetic pipeline data' /tmp/inferlab-comment.md
+          python -c "import json; assert json.load(open('/tmp/inferlab-decision.json'))['synthetic']"
+          echo "synthetic ci comment rendered and marked synthetic"
+
       - name: Verify RESULTS.md matches results/
         run: |
           inferlab report results/ --out /tmp/RESULTS.md

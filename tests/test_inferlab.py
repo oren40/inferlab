@@ -479,7 +479,7 @@ def test_readme_documents_real_commands():
     """
     import shlex
 
-    from inferlab import gate
+    from inferlab import ci, gate
     from inferlab import report as report_module
 
     subcommand_to_module = {
@@ -488,6 +488,7 @@ def test_readme_documents_real_commands():
         "report": report_module,
         "compare": gate,
         "gate": gate,
+        "ci": ci,
     }
     commands = _inferlab_commands()
     assert len(commands) >= 3, f"expected the README to document inferlab usage, got {commands}"

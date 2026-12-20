@@ -594,6 +594,20 @@ def compare_results(
         message="" if not setting_differences else "runs used different generation settings",
     )
 
+    model_ok = baseline_meta.get("model") == candidate_meta.get("model")
+    _check(
+        checks,
+        check_id="evidence.model",
+        category="evidence",
+        scope="run configuration",
+        metric="model",
+        passed=model_ok,
+        actual=f"{baseline_meta.get('model')} -> {candidate_meta.get('model')}",
+        threshold="identical served model",
+        operator="=",
+        message="" if model_ok else "baseline and candidate are different models",
+    )
+
     comparisons: list[dict[str, Any]] = []
     performance = rules.get("performance", {})
     for workload, concurrency in keys:
