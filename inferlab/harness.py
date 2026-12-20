@@ -32,6 +32,7 @@ from typing import Any
 
 import aiohttp
 
+from . import sysinfo
 from .vram import VramSampler
 from .workloads import Workload, from_file, resolve
 
@@ -84,6 +85,8 @@ class BenchConfig:
     timeout_s: float = 600.0
     sample_vram: bool = False
     gpu_index: int = 0
+    engine_version: str | None = None
+    operator_notes: list[str] = field(default_factory=list)
     extra_meta: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -92,6 +95,8 @@ class BenchConfig:
             "model": self.model,
             "backend_label": self.backend_label,
             "engine": self.engine,
+            "engine_version": self.engine_version,
+            "operator_notes": self.operator_notes,
             "workloads": [w.name for w in self.workloads],
             "workload_specs": [
                 {
@@ -107,6 +112,7 @@ class BenchConfig:
             "runs": self.runs,
             "warmup": self.warmup,
             "sample_vram": self.sample_vram,
+            "gpu_index": self.gpu_index,
             **self.extra_meta,
         }
 
@@ -118,6 +124,7 @@ class BenchResult:
     vram: dict[str, Any]
     wall_time_s: float
     harness_commit: str | None = None
+    system: dict[str, Any] = field(default_factory=dict)
     timestamp: float = field(default_factory=time.time)
 
     def to_dict(self) -> dict[str, Any]:
@@ -126,6 +133,7 @@ class BenchResult:
             "timestamp": self.timestamp,
             "harness_commit": self.harness_commit,
             "config": self.config.to_dict(),
+            "system": self.system,
             "vram": self.vram,
             "wall_time_s": self.wall_time_s,
             "samples": [asdict(s) for s in self.samples],
@@ -414,6 +422,11 @@ async def run_benchmark(cfg: BenchConfig) -> BenchResult:
         vram=vram,
         wall_time_s=time.perf_counter() - started,
         harness_commit=_git_commit(),
+        system=(
+            {"synthetic": True, "note": "pipeline test; system info not captured"}
+            if cfg.extra_meta.get("synthetic")
+            else sysinfo.collect()
+        ),
     )
 
 
@@ -494,6 +507,44 @@ def summary_json(result: BenchResult) -> dict[str, Any]:
     }
 
 
+def system_summary(result: BenchResult) -> list[str]:
+    """Two lines a reader can use to place the row. Missing values stay visibly unknown."""
+    system = result.system or {}
+    if system.get("synthetic"):
+        return []
+    host = system.get("host") or {}
+    gpu = system.get("gpu") or {}
+    lines: list[str] = []
+
+    devices = gpu.get("devices") or []
+    if devices:
+        device = devices[0]
+        pcie = device.get("pcie") or {}
+        link = ""
+        if pcie.get("gen_current") and pcie.get("width_current"):
+            link = f" · PCIe {pcie['gen_current']}.0 x{pcie['width_current']}"
+        memory = device.get("memory_mib")
+        memory_text = f" · {memory} MiB" if isinstance(memory, int) else ""
+        lines.append(
+            f"GPU: {device.get('name') or 'unknown'} · driver {device.get('driver') or '?'}"
+            f"{link}{memory_text}"
+        )
+    elif gpu:
+        lines.append(f"GPU: {gpu.get('error') or 'not captured'}")
+
+    host_bits = [str(host.get("os") or "OS unknown")]
+    if host.get("os_release"):
+        host_bits[0] += f" {host['os_release']}"
+    if host.get("cpu"):
+        host_bits.append(str(host["cpu"]))
+    if host.get("ram_gib") is not None:
+        host_bits.append(f"{host['ram_gib']} GiB RAM")
+    if host.get("cuda_toolkit"):
+        host_bits.append(f"CUDA toolkit {host['cuda_toolkit']}")
+    lines.append("Host: " + " · ".join(host_bits))
+    return lines
+
+
 # --------------------------------------------------------------------------------------
 # CLI
 # --------------------------------------------------------------------------------------
@@ -513,6 +564,20 @@ def build_parser() -> argparse.ArgumentParser:
         default="unknown",
         choices=["vllm", "sglang", "tensorrt-llm", "llama.cpp", "unknown"],
         help="inference engine under test",
+    )
+    p.add_argument(
+        "--engine-version",
+        default=None,
+        help="engine build/version/commit as served (e.g. 'vLLM 0.11.2', 'llama.cpp b12810', "
+        "an AmaFloat SHA); recorded with the row",
+    )
+    p.add_argument(
+        "--note",
+        action="append",
+        default=None,
+        metavar="TEXT",
+        help="operator-supplied provenance the harness cannot observe (weights path/SSD, cold "
+        "page cache, DDR speed, CUDA runtime, power limit); repeatable",
     )
     p.add_argument(
         "--workload",
@@ -609,6 +674,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         timeout_s=args.timeout if args.timeout != 600.0 else float(recipe.get("timeout_s", 600.0)),
         sample_vram=args.vram or bool(recipe.get("sample_vram", False)),
         gpu_index=args.gpu if args.gpu != 0 else int(recipe.get("gpu_index", 0)),
+        engine_version=args.engine_version,
+        operator_notes=args.note or [],
         extra_meta={k: v for k, v in recipe.items() if k in ("config", "description", "notes")},
     )
 
@@ -632,6 +699,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         failures = [s for s in result.samples if not s.ok]
         if failures:
             print(f"\n{len(failures)} request(s) failed; first error: {failures[0].error}")
+
+        for line in system_summary(result):
+            print(line)
 
         for line in truncation_notes(result.samples):
             print(line)

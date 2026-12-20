@@ -9,13 +9,37 @@ methodology is marketing with extra steps.
 |---|---|
 | Target GPU | 1x NVIDIA RTX 5090, 32 GB GDDR7 -- the reference card for every measured row |
 | Reference run | CPU only (2 cores): `llamacpp-cpu-i3-7020u` in [VALIDATION.md](VALIDATION.md). It validates the harness end to end; it is not a GPU result and is kept out of the measured table. |
-| Driver / CUDA | not captured by the harness yet -- state engine and driver versions in the backend label |
-| OS | Windows 11 (native), with WSL2 noted where it applies |
+| Driver / CUDA | Captured per run in the `system` block: GPU name/UUID/vBIOS, driver, driver CUDA version, and the PCIe link actually trained. The engine's own CUDA runtime is operator-supplied (`--engine-version` / `--note`). |
+| OS | Captured per run (`system.host`); the reference host is Windows 11, with WSL2 noted where it applies. |
 | Python | 3.11+ |
 
 **Why single-GPU consumer hardware.** Datacenter numbers do not answer the question a team with
 one GPU actually has: *can we serve this model on the box we own, at a latency a user will
 tolerate, without renting anything?* That is the constraint `inferlab` is built around.
+
+### System provenance
+
+Every `inferlab bench` artifact carries a `system` block, captured on the machine running the
+benchmark:
+
+| Block | Fields | Source |
+|---|---|---|
+| `host` | OS name/release/build, CPU, logical cores, RAM (GiB), Python, CUDA toolkit | stdlib, plus `nvcc --version` where present |
+| `gpu` | device name, UUID, vBIOS, driver, memory, PCIe gen/width actually trained vs max, driver CUDA version | `nvidia-smi` |
+
+It is best-effort: a missing tool records `available: false` / `null` and never fails the run. The
+block describes the benchmark host, not the server; when `--url` points at another machine, the
+server's stack has to be stated in `--engine-version` and `--note`.
+
+Some fields cannot be observed over HTTP and are operator-supplied:
+
+- engine build/commit (`--engine-version`), for example `vLLM 0.11.2`, `llama.cpp b12810`, an
+  AmaFloat SHA;
+- weights path and SSD/HDD/NVMe, cold vs warm page cache, DDR generation/speed, power limit, and
+  the engine's CUDA/PyTorch runtime (`--note`, repeatable).
+
+A row without them says **unknown**, not "stock". That matters: a 5090 is not one input -- vBIOS,
+power limit, PCIe training and host memory change what the same card does.
 
 ## What is measured, precisely
 

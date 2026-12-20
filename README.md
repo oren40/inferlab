@@ -14,7 +14,8 @@ optimization, not just the speed win. A 300 tok/s number is meaningless if the m
 reason.
 
 - Reference hardware: **1x NVIDIA RTX 5090 (32 GB)**, the card every row in the table is meant to be
-  read against; each row states the hardware it actually ran on in its backend label
+  read against; each row states the hardware it actually ran on in its backend label and `system`
+  block (GPU name/UUID/vBIOS, driver, PCIe link, OS, CPU, RAM)
 - Measured: TTFT, decode tok/s, end-to-end throughput, peak VRAM, concurrency sweep,
   perplexity delta, task accuracy
 - Output: machine-readable JSON + human-readable tables in [`docs/RESULTS.md`](docs/RESULTS.md)
@@ -100,11 +101,12 @@ every engine, identical prompts, honest error bars, and a quality guardrail so a
 | **PPL delta** | Perplexity delta vs. the BF16 reference on a fixed corpus -- quantization damage |
 | **Task accuracy** | Accuracy on a fixed multiple-choice set -- the metric that catches "fast but wrong" |
 
-Every result records the server URL, model id, engine label, workload fingerprint (sha256 of the
-exact prompt and token budget), concurrency sweep, run/warmup counts, sampling temperature and the
-git commit of the harness. Engine version, model revision and KV-cache settings are not
-auto-detected yet: put them in the backend label (for example
-`vllm-0.10-nvfp4-kvfp8`) until the harness reads them from the server.
+Every result records the server URL, model id, engine label and build (`--engine-version`), workload
+fingerprint (sha256 of the exact prompt and token budget), concurrency sweep, run/warmup counts,
+sampling temperature, the git commit of the harness, and a best-effort `system` block: GPU
+name/UUID/vBIOS, driver, driver CUDA version, the PCIe link actually trained, OS, CPU and RAM.
+Model path, SSD/HDD, cold vs warm page cache, DDR generation/speed and the engine's own CUDA runtime
+are not visible over HTTP -- record them with `--note`, or the row says unknown.
 
 ---
 
@@ -125,14 +127,20 @@ pip install -e .
 inferlab --help
 ```
 
-Requires: Python 3.11+ and at least one OpenAI-compatible server running. `nvidia-smi` is only
-needed for `--vram`; without it the VRAM column renders `-` instead of failing the run.
+Requires: Python 3.11+ and at least one OpenAI-compatible server running. `nvidia-smi` is used for
+`--vram` and for GPU/driver/PCIe provenance; without it the VRAM column renders `-` and the
+`system.gpu` block records why, instead of failing the run.
 
 ## Limitations
 
 Stated up front, because a tool that measures things should be honest about what
 it does not:
 
+- **System provenance is best-effort, not complete.** `bench` records the host OS/CPU/RAM, GPU
+  name/UUID/vBIOS, driver, driver CUDA version and the PCIe link actually trained when `nvidia-smi`
+  is available, plus whatever you pass to `--engine-version`. Model path, SSD/HDD, cold vs warm page
+  cache, DDR generation/speed, the engine's actual CUDA runtime and power limits cannot be observed
+  over HTTP: pass them with `--note`, or the row says unknown.
 - **NVIDIA/CUDA only.** Peak-VRAM sampling shells out to `nvidia-smi`. There is no
   `rocm-smi` / `vulkaninfo` path yet, so AMD and Vulkan backends get no VRAM row.
   The sampler degrades to "unavailable" rather than failing the run, but the column
@@ -177,6 +185,9 @@ python -m vllm.entrypoints.openai.api_server \
 inferlab bench \
     --backend vllm-nvfp4 \
     --url http://localhost:8000 \
+    --engine vllm \
+    --engine-version "vLLM 0.11.2" \
+    --note "NVFP4 weights on NVMe; cold page cache" \
     --workload mixed \
     --concurrency 1 8 32 \
     --max-tokens 512 \

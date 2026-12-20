@@ -133,6 +133,12 @@ def _rows_for(result: dict[str, Any]) -> list[list[str]]:
     return rows
 
 
+def _cell(value: Any) -> str:
+    """Render one markdown table cell: no raw pipes or newlines, no silent blanks."""
+    text = " ".join(str(value).split())
+    return text.replace("|", "\\|") if text else "-"
+
+
 def _aggregate(result: dict[str, Any]) -> list[dict[str, Any]]:
     """Recompute aggregates for older result files that were written without them."""
     import statistics
@@ -239,18 +245,60 @@ def render(results: Sequence[dict[str, Any]]) -> str:
             "",
             "## Config provenance",
             "",
-            "| Backend | URL | Runs | Warmup | Harness commit |",
-            "|---|---|---|---|---|",
+            "| Backend | Engine build | URL | Runs | Warmup | Harness commit |",
+            "|---|---|---|---|---|---|",
         ]
         for r in measured:
             cfg = r.get("config", {})
             lines.append(
-                "| {label} | {url} | {runs} | {warmup} | {commit} |".format(
-                    label=cfg.get("backend_label", "?"),
-                    url=cfg.get("url", "?"),
+                "| {label} | {engine} | {url} | {runs} | {warmup} | {commit} |".format(
+                    label=_cell(cfg.get("backend_label", "?")),
+                    engine=_cell(cfg.get("engine_version") or "-"),
+                    url=_cell(cfg.get("url", "?")),
                     runs=cfg.get("runs", "?"),
                     warmup=cfg.get("warmup", "?"),
                     commit=(r.get("harness_commit") or "-")[:8],
+                )
+            )
+        lines += [
+            "",
+            "## System provenance",
+            "",
+            "Captured on the benchmark host by `inferlab bench`; `-` means the harness could not",
+            "read it. Engine build, weights path, SSD/HDD, cold vs warm page cache, DDR",
+            "generation/speed, power limit and the engine's own CUDA runtime are operator-supplied",
+            "(`--engine-version`, `--note`), never inferred.",
+            "",
+            "| Backend | GPU | Driver | PCIe | OS | CPU | RAM | Operator notes |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+        for r in measured:
+            cfg = r.get("config", {})
+            system = r.get("system") or {}
+            host = system.get("host") or {}
+            gpu = system.get("gpu") or {}
+            devices = gpu.get("devices") or []
+            device = devices[0] if devices else {}
+            pcie = device.get("pcie") or {}
+            pcie_text = "-"
+            if pcie.get("gen_current") and pcie.get("width_current"):
+                pcie_text = f"{pcie['gen_current']}.0 x{pcie['width_current']}"
+            os_text = " ".join(
+                str(part) for part in (host.get("os"), host.get("os_release")) if part
+            ) or "-"
+            ram = host.get("ram_gib")
+            ram_text = f"{ram} GiB" if ram is not None else "-"
+            notes = "; ".join(cfg.get("operator_notes") or []) or "-"
+            lines.append(
+                "| {backend} | {gpu} | {driver} | {pcie} | {os} | {cpu} | {ram} | {notes} |".format(
+                    backend=_cell(cfg.get("backend_label", "?")),
+                    gpu=_cell(device.get("name") or "-"),
+                    driver=_cell(device.get("driver") or "-"),
+                    pcie=_cell(pcie_text),
+                    os=_cell(os_text),
+                    cpu=_cell(host.get("cpu") or "-"),
+                    ram=_cell(ram_text),
+                    notes=_cell(notes),
                 )
             )
 
@@ -270,6 +318,10 @@ def render(results: Sequence[dict[str, Any]]) -> str:
         "  was not passed, not that VRAM was low.",
         "- **Concurrency.** A single-request number describes a demo. Only the higher-concurrency",
         "  rows describe a server.",
+        "- **System provenance.** GPU name/UUID/vBIOS, driver, PCIe link, OS, CPU and RAM are read",
+        "  from the benchmark host, not the server. `-` means not captured; engine build, SSD,",
+        "  page-cache state, DDR speed and power limit are operator-supplied (`--engine-version`,",
+        "  `--note`) and stay `-` when not given.",
         "- **Quality.** Speed rows here say nothing about whether the config is still correct.",
         "  Run `inferlab quality` on the same server and read it alongside the row.",
         "",
